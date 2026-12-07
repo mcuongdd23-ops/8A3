@@ -336,7 +336,7 @@
         </button>
 
         <!-- Nút chỉ dành cho GVCN -->
-        <button data-admin-only="true" onclick="openOnlineAccountsModal()" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-xs font-extrabold transition-all">
+        <button data-admin-only="true" onclick="switchTab('portal-manager')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-xs font-extrabold transition-all">
           🔑 Tài khoản online
         </button>
         <button data-admin-only="true" onclick="openClassYearModal()" class="px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 text-xs font-extrabold transition-all">
@@ -378,6 +378,7 @@
       <div id="hero-banner-slot"></div>
 
       <!-- Dynamic Main View -->
+      <div id="portal-preview-bar" hidden></div>
       <div id="main-view" class="animate-fade-in"></div>
     </main>
   </div>
@@ -585,6 +586,7 @@
         weeks: [],
         weeklyPlans: {},
         teamWeeklyPoints: {},
+        teamWeeklySubmissions: {},
         gradeBatches: [],
         attendanceByDate: {},
         seatingPlan: Array(48).fill(null),
@@ -612,6 +614,92 @@
       };
     }
 
+    const CLASS_8A3_WEEK_PLANS = {
+      "13": {
+        "title": "Khởi động ôn tập cuối học kỳ I",
+        "teacher": "• Rà chuyên cần, bài còn thiếu và học sinh cần hỗ trợ. Trao đổi với giáo viên bộ môn để thống nhất phần ôn tập cần ưu tiên.\n• Trong sinh hoạt lớp, hướng dẫn mẫu bảng ôn tập ba cột. Cuối tuần, kiểm tra bảng của từng tổ và ghi lại những vướng mắc cần hỗ trợ.",
+        "learning": "• Kiểm tra vở ghi và bài tập. Bổ sung nội dung còn thiếu theo hướng dẫn của giáo viên bộ môn.\n• Lập bảng ba cột: phần đã nắm, phần còn vướng, việc sẽ làm tiếp. Khoanh hai nội dung cần ôn trước.",
+        "events": "• Sinh hoạt lớp: mỗi tổ chia sẻ một cách sắp xếp thời gian ôn tập.\n• Theo dõi thông báo của giáo viên bộ môn về đề cương, hạn nộp và lịch kiểm tra.",
+        "family": "• Cùng con chọn khung giờ ôn và hỏi con hai nội dung cần ưu tiên.\n• Nếu con nghỉ học hoặc chưa rõ bài cần bổ sung, phụ huynh có thể trao đổi với GVCN.",
+        "reflection": "Em đã bổ sung được phần nào? Cuối tuần, ghi một việc đã hoàn thành và một câu hỏi cần người hỗ trợ.",
+        "review": "Cuối tuần, GVCN rà mức độ hoàn thành kế hoạch cá nhân và ghi nhận những nội dung cần hỗ trợ trước tuần 14."
+      },
+      "14": {
+        "title": "Ôn theo nhóm nhỏ và sửa lỗi thường gặp",
+        "teacher": "• Tổng hợp lỗi từ tuần 13. Giao mỗi tổ một ví dụ để phân tích và một câu tương tự để luyện lại.\n• Theo dõi lượt tham gia trong nhóm, mời các em ít phát biểu trình bày theo cặp trước khi chia sẻ.",
+        "learning": "• Tự làm một bài cho mỗi nội dung đã chọn ở tuần 13 rồi đối chiếu cách giải.\n• Ghi ít nhất hai lỗi vào sổ sửa bài. Với mỗi lỗi, ghi bước sai, cách sửa và dấu hiệu để tự kiểm tra lần sau.",
+        "events": "• Sinh hoạt lớp: mỗi tổ nêu một lỗi hay gặp và làm mẫu cách sửa.\n• Chuẩn bị các bài kiểm tra theo thông báo của giáo viên bộ môn.",
+        "family": "• Nhờ con giải thích bằng lời của mình một lỗi đã sửa và cách nhận ra lỗi đó nếu gặp lại.\n• Trao đổi với GVCN khi con chưa sắp xếp được thời gian hoàn thành nhiệm vụ.",
+        "reflection": "Chọn một lỗi em đã sửa được. Ghi thêm một câu hỏi cần hỏi bạn hoặc giáo viên trong tuần tới.",
+        "review": "Cuối tuần, GVCN đối chiếu sổ sửa bài và các câu hỏi của từng tổ để sắp xếp phần luyện tập tiếp theo."
+      },
+      "15": {
+        "title": "Tự luyện tập và rèn sự tự chủ cùng ROBI",
+        "teacher": "• Chuẩn bị hoạt động “Mảnh ghép bản lĩnh”. Phân công nhóm đọc tình huống, đề xuất cách ứng xử và trình bày lựa chọn.\n• Quan sát cách học sinh xử lý tình huống bị sao nhãng hoặc nản khi gặp bài khó. Mời từng em đăng ký một việc sẽ tự thực hiện.",
+        "learning": "• Chọn một nhóm bài để tự làm, đối chiếu kết quả rồi làm lại câu sai.\n• Trước buổi ôn, viết một việc cần hoàn thành và đặt điện thoại sang một bên nếu chưa cần. Khi gặp câu khó, dừng lại, đọc lại yêu cầu rồi chọn cách tiếp tục.",
+        "events": "• Gợi ý sinh hoạt lớp: hoạt động “Mảnh ghép bản lĩnh” cùng ROBI.\n• Ghi các mốc ôn tập hoặc kiểm tra khi giáo viên bộ môn thông báo.",
+        "family": "• Thống nhất với con khi nào cần dùng điện thoại để học và thời gian nào nên cất điện thoại.\n• Hỏi con đã thử cách nào để tập trung hơn. Động viên một việc con tự thực hiện được.",
+        "reflection": "Ghi một lần em đã chủ động điều chỉnh hành vi, điều còn khó và cách em sẽ thử lại. Em có thể nhắn riêng qua mục “Điều em muốn nói”.",
+        "review": "Cuối tuần, GVCN ghi nhận thói quen tự chủ học sinh đã thử và trao đổi riêng với các em cần hỗ trợ."
+      },
+      "16": {
+        "title": "Hệ thống kiến thức và chuẩn bị kiểm tra cuối kỳ",
+        "teacher": "• Đối chiếu lịch chính thức của trường, cập nhật các mốc cần nhắc và phối hợp giáo viên bộ môn giải đáp nội dung còn vướng.\n• Rà danh sách học sinh cần hỗ trợ về chuyên cần, đồ dùng hoặc việc chuẩn bị bài trước buổi kiểm tra.",
+        "learning": "• Tóm tắt nội dung trọng tâm thành sơ đồ hoặc vài ý chính. Làm lại các câu từng sai ở tuần 14–15.\n• Đối chiếu lịch kiểm tra và chuẩn bị đồ dùng theo hướng dẫn. Khi làm bài, đọc kỹ đề và dành thời gian rà lại câu trả lời.",
+        "events": "• Sinh hoạt lớp: rà tiến độ ôn, giải đáp vướng mắc và nhắc nội quy kiểm tra.\n• Ngày, giờ, môn và phạm vi kiểm tra theo lịch chính thức của nhà trường và hướng dẫn của giáo viên bộ môn.",
+        "family": "• Cùng con đối chiếu lịch chính thức, chuẩn bị đồ dùng và sắp xếp giờ đi học, giờ nghỉ.\n• Sau buổi học, hỏi con phần đã làm chắc và phần muốn ôn lại để hỗ trợ phù hợp.",
+        "reflection": "Cuối tuần, ghi một nội dung em đã nắm chắc và một nội dung cần củng cố. Nêu việc cụ thể em sẽ làm tiếp.",
+        "review": "GVCN bổ sung nhận xét sau khi đối chiếu tiến độ ôn tập và tình hình thực tế của lớp."
+      }
+    };
+
+    const CLASS_8A3_CONDUCT_EXAMPLES = [
+      {
+        "week": 13,
+        "theme": "Chuẩn bị bài và lập kế hoạch ôn tập",
+        "teamScores": [
+          94,
+          91,
+          96,
+          93
+        ],
+        "summary": "Gợi ý sinh hoạt: mỗi tổ rà việc chuẩn bị bài và nêu một việc cần cải thiện. Tổ trưởng tổng hợp câu hỏi về đề cương; GVCN nhắc học sinh chọn hai nội dung cần ôn trước."
+      },
+      {
+        "week": 14,
+        "theme": "Hợp tác học tập và sửa lỗi",
+        "teamScores": [
+          95,
+          97,
+          94,
+          92
+        ],
+        "summary": "Gợi ý sinh hoạt: mỗi tổ trình bày một lỗi hay gặp và cách sửa. Tổ trưởng ghi nhận lượt tham gia và tổng hợp câu hỏi còn vướng để gửi GVCN."
+      },
+      {
+        "week": 15,
+        "theme": "Rèn tự chủ cùng ROBI",
+        "teamScores": [
+          98,
+          95,
+          96,
+          97
+        ],
+        "summary": "Gợi ý sinh hoạt: các tổ thực hiện “Mảnh ghép bản lĩnh”, chọn một cách ứng xử khi bị sao nhãng hoặc nản vì gặp bài khó. Mỗi học sinh đăng ký một việc sẽ tự thực hiện."
+      },
+      {
+        "week": 16,
+        "theme": "Giữ nề nếp và chuẩn bị kiểm tra cuối kỳ",
+        "teamScores": [
+          96,
+          98,
+          97,
+          95
+        ],
+        "summary": "Gợi ý sinh hoạt: rà việc chuẩn bị và các nội dung còn vướng, nhắc học sinh đối chiếu lịch kiểm tra chính thức. Mỗi tổ nêu một thói quen nên duy trì sau đợt ôn tập."
+      }
+    ];
+
     function ensureClassShape(cls) {
       if (!cls) return createDefaultClassObj();
       cls.id = cls.id || ('cls_' + Date.now());
@@ -620,12 +708,33 @@
       cls.schoolYear = cls.schoolYear || '2026–2027';
       cls.semester = cls.semester || 'Học kỳ I';
       cls.currentWeek = Number(cls.currentWeek) || 1;
+      if (!cls.weekCalendar && cls.id === 'cls_8a3_2026' && cls.currentWeek === 13 &&
+          /^2026\s*[–-]\s*2027$/.test(cls.schoolYear)) {
+        cls.weekCalendar = { mode: 'auto', date: '2026-12-07', week: 14 };
+      }
       cls.teacherName = cls.teacherName || 'Giáo viên chủ nhiệm';
       cls.students = Array.isArray(cls.students) ? cls.students : [];
       cls.accounts = Array.isArray(cls.accounts) ? cls.accounts : buildAccountsFromStudents(cls.students);
       cls.weeks = Array.isArray(cls.weeks) ? cls.weeks : [];
       cls.weeklyPlans = cls.weeklyPlans || {};
+      if (cls.id === 'cls_8a3_2026') {
+        for (const example of CLASS_8A3_CONDUCT_EXAMPLES) {
+          const index = cls.weeks.findIndex(record => Number(record.week) === example.week);
+          const existing = cls.weeks[index];
+          const empty = existing && !existing.sampleTeams && !existing.theme?.trim() && !existing.summary?.trim()
+            && !existing.teamScores?.some(score => score !== null && score !== undefined && score !== '');
+          if (!existing || empty) {
+            const record = { ...existing, ...example, teamScores: [...example.teamScores], sampleTeams: [true, true, true, true] };
+            if (existing) cls.weeks[index] = record;
+            else cls.weeks.push(record);
+          }
+        }
+        for (const [week, published] of Object.entries(CLASS_8A3_WEEK_PLANS)) {
+          if (!Object.hasOwn(cls.weeklyPlans, week)) cls.weeklyPlans[week] = { published: { ...published } };
+        }
+      }
       cls.teamWeeklyPoints = cls.teamWeeklyPoints || {};
+      cls.teamWeeklySubmissions ||= {};
       cls.gradeBatches = Array.isArray(cls.gradeBatches) ? cls.gradeBatches : [];
       cls.attendanceByDate = cls.attendanceByDate || {};
       cls.seatingPlan = Array.isArray(cls.seatingPlan) ? cls.seatingPlan : Array(48).fill(null);
@@ -655,6 +764,55 @@
     let rootStore = createCleanRootStore();
     let appState = rootStore.classes[0];
 
+    function schoolCalendarDay(now = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(now);
+      return ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-');
+    }
+
+    function parseSchoolCalendarDay(value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return NaN;
+      const time = Date.parse(value + 'T00:00:00Z');
+      return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value ? time : NaN;
+    }
+
+    function getClassWeekForDate(cls, day = schoolCalendarDay()) {
+      const calendar = cls.weekCalendar;
+      if (calendar?.mode === 'auto') {
+        const start = parseSchoolCalendarDay(calendar.date);
+        const today = parseSchoolCalendarDay(day);
+        const week = Number(calendar.week);
+        if (isTeamScoringWeek(week) && Number.isFinite(start) && Number.isFinite(today)) {
+          return Math.max(1, Math.min(35, week + Math.floor((today - start) / 604800000)));
+        }
+      }
+      return isTeamScoringWeek(Number(cls.currentWeek)) ? Number(cls.currentWeek) : 1;
+    }
+
+    function syncClassWeek() {
+      const previousWeek = appState.currentWeek;
+      const week = getClassWeekForDate(appState);
+      if (week === previousWeek) return;
+      appState.currentWeek = week;
+      if (selectedPlanWeek === previousWeek) selectedPlanWeek = week;
+      if (selectedConductWeek === previousWeek) selectedConductWeek = week;
+      if (teamLeaderWeek === previousWeek) teamLeaderWeek = week;
+    }
+
+    function getDisplayedSectionWeek() {
+      if (currentTab === 'week-plan') return selectedPlanWeek;
+      if (currentTab === 'conduct') return selectedConductWeek;
+      if (currentTab === 'student-team-points') return teamLeaderWeek;
+      return appState.currentWeek;
+    }
+
+    function getBannerWeekLabel() {
+      const week = appState.currentWeek;
+      const selected = getDisplayedSectionWeek();
+      return selected === week ? `Tuần ${week}` : `Tuần hiện tại ${week} · Đang xem tuần ${selected}`;
+    }
+
     function syncActiveClassRef() {
       if (!rootStore || !Array.isArray(rootStore.classes) || !rootStore.classes.length) {
         rootStore = createCleanRootStore();
@@ -662,9 +820,25 @@
       appState = rootStore.classes.find(c => c.id === rootStore.activeClassId) || rootStore.classes[0];
       rootStore.activeClassId = appState.id;
       ensureClassShape(appState);
+      syncClassWeek();
       selectedPlanWeek = appState.currentWeek || 1;
       selectedConductWeek = appState.currentWeek || 1;
       teamLeaderWeek = appState.currentWeek || 1;
+    }
+
+    async function syncToSupabase() {
+      if (!sbClient) return;
+      try {
+        const { error } = await sbClient
+          .from(SB_TABLE)
+          .upsert({ room_id: SB_ROOM_ID, payload: rootStore, updated_at: new Date().toISOString() });
+        if (error) {
+          console.error('Lỗi đồng bộ Supabase:', error.message);
+          showToast('Lưu tạm trên máy (lỗi đồng bộ Supabase: ' + error.message + ')', 'warning');
+        }
+      } catch (e) {
+        console.error('Lỗi mạng Supabase:', e);
+      }
     }
 
     async function loadStore() {
@@ -703,28 +877,25 @@
       syncActiveClassRef();
     }
 
-    async function saveStore(msg) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore)); } catch (e) {}
-      if (sbClient) {
-        try {
-          const { error } = await sbClient
-            .from(SB_TABLE)
-            .upsert({ room_id: SB_ROOM_ID, payload: rootStore, updated_at: new Date().toISOString() });
-          if (error) {
-            console.error('Lỗi đồng bộ Supabase:', error.message);
-            showToast('Lưu tạm trên máy (lỗi đồng bộ Supabase: ' + error.message + ')', 'warning');
-            return;
-          }
-        } catch (e) {
-          console.error('Lỗi mạng Supabase:', e);
-        }
+    function saveStore(msg) {
+      if (portalPreview) return false;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore));
+      } catch (error) {
+        showToast('Không lưu được dữ liệu trong trình duyệt này.', 'error');
+        return false;
       }
+      syncToSupabase();
       if (msg) showToast(msg, 'success');
+      return true;
     }
 
     // Session & UI State
     let session = null; // { role: 'teacher'|'student'|'parent', stt: number|null }
     let currentTab = 'overview';
+    let portalPreview = null;
+    let portalSearch = '';
+    let portalGroup = 'all';
     let activeToolSubTab = 'random';
     let randomMode = 'wheel';
     let randomTeamFilter = 'all';
@@ -860,7 +1031,7 @@
           <div class="w-full flex flex-wrap items-end justify-between gap-3 text-white relative z-10">
             <div>
               <div class="text-xs font-bold uppercase tracking-wider text-sky-200" id="banner-slide-tag">${escapeHtml(slides[bannerIdx].tag)}</div>
-              <h2 class="text-lg sm:text-2xl font-extrabold mt-0.5">Lớp ${escapeHtml(appState.className)} • Năm học ${escapeHtml(appState.schoolYear)} • ${escapeHtml(appState.semester)} (Tuần ${appState.currentWeek})</h2>
+              <h2 class="text-lg sm:text-2xl font-extrabold mt-0.5">Lớp ${escapeHtml(appState.className)} • Năm học ${escapeHtml(appState.schoolYear)} • ${escapeHtml(appState.semester)} (<span id="banner-week-label">${getBannerWeekLabel()}</span>)</h2>
               <p class="text-xs text-slate-200 mt-0.5" id="banner-slide-desc">${escapeHtml(slides[bannerIdx].desc)}</p>
             </div>
             ${slides.length > 1 ? `
@@ -929,15 +1100,17 @@
     }
 
     // =========================================================================
-    // 3. ONLINE LOGIN GATE & AUTHENTICATION (BẢO MẬT TUYỆT ĐỐI)
+    // 3. ĐĂNG NHẬP THEO VAI TRÒ TRONG TRÌNH DUYỆT
     // =========================================================================
-    function renderLoginGate(errMsg = '') {
+    function renderLoginGate(errMsg = '', selectedRole = '') {
       document.getElementById('app-header').classList.add('hidden');
       document.getElementById('app-shell').classList.add('hidden');
       document.title = `EduConnect AI • Lớp ${appState.className} – ${appState.schoolName}`;
       const gate = document.getElementById('online-gate');
       gate.classList.remove('hidden');
-      const maxStt = Math.max(1, appState.students.length);
+      const maxStt = Math.max(1, ...appState.students.map(s => Number(s.stt) || 0));
+      const linkedRole = new URLSearchParams(location.search).get('role');
+      const role = ['teacher', 'student', 'parent'].includes(selectedRole) ? selectedRole : linkedRole;
       gate.innerHTML = `
         <div class="glass-card rounded-3xl p-6 sm:p-7 w-full max-w-md space-y-5 animate-fade-in">
           <div class="flex items-center gap-3">
@@ -955,9 +1128,9 @@
             <div>
               <label for="login-role" class="block text-xs font-extrabold text-slate-700 mb-1">Vai trò</label>
               <select id="login-role" onchange="toggleLoginStt()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-sky-500">
-                <option value="teacher">Giáo viên chủ nhiệm</option>
-                <option value="student">Học sinh</option>
-                <option value="parent">Phụ huynh</option>
+                <option value="teacher" ${role === 'teacher' ? 'selected' : ''}>Giáo viên chủ nhiệm</option>
+                <option value="student" ${role === 'student' ? 'selected' : ''}>Học sinh</option>
+                <option value="parent" ${role === 'parent' ? 'selected' : ''}>Phụ huynh</option>
               </select>
             </div>
 
@@ -987,6 +1160,7 @@
             Học sinh và Phụ huynh sử dụng mã riêng do GVCN cấp. Nếu quên mã, vui lòng liên hệ GVCN.
           </p>
         </div>`;
+      toggleLoginStt();
     }
 
     function toggleLoginPassword() {
@@ -1014,29 +1188,21 @@
       const stt = Number(sttRaw);
       const pass = (document.getElementById('login-pass').value || '').trim();
 
+      if (!['teacher', 'student', 'parent'].includes(role)) return renderLoginGate('Vai trò không hợp lệ.');
       if (role === 'teacher') {
-        if (pass !== (rootStore.teacherPin || '8888')) {
-          return renderLoginGate('Mã truy cập Giáo viên chủ nhiệm chưa chính xác. Vui lòng thử lại.');
+        if (!pass || pass !== (rootStore.teacherPin || '8888')) {
+          return renderLoginGate('Mã truy cập Giáo viên chủ nhiệm chưa chính xác.', role);
         }
-        quickPreviewLogin('teacher', null);
       } else {
-        if (!appState.students.length) {
-          return renderLoginGate('Lớp hiện chưa có danh sách học sinh. Vui lòng liên hệ GVCN để cập nhật.');
+        const student = Number.isSafeInteger(stt) && stt > 0 ? findPortalStudent(stt) : null;
+        const account = student && appState.accounts.find(a => Number(a.stt) === stt);
+        const expected = role === 'student' ? account?.studentCode : account?.parentCode;
+        if (!pass || !expected || pass.toUpperCase() !== String(expected).toUpperCase()) {
+          return renderLoginGate('Số thứ tự hoặc mã truy cập chưa chính xác.', role);
         }
-        if (!Number.isInteger(stt) || stt < 1) {
-          return renderLoginGate(`Số thứ tự học sinh không hợp lệ. Vui lòng nhập đúng STT trong lớp.`);
-        }
-        const acc = appState.accounts.find(a => Number(a.stt) === stt);
-        const expected = role === 'student' ? acc?.studentCode : acc?.parentCode;
-        if (!acc || pass.toUpperCase() !== String(expected || '').toUpperCase()) {
-          return renderLoginGate('Số thứ tự hoặc mã truy cập chưa chính xác. Vui lòng kiểm tra lại.');
-        }
-        quickPreviewLogin(role, stt);
       }
-    }
-
-    function quickPreviewLogin(role, stt) {
-      session = { role, stt };
+      portalPreview = null;
+      session = { role, stt: role === 'teacher' ? null : stt };
       currentTab = role === 'teacher' ? 'overview' : role === 'student' ? 'student-home' : 'parent-home';
       document.getElementById('online-gate').classList.add('hidden');
       document.getElementById('app-header').classList.remove('hidden');
@@ -1047,6 +1213,9 @@
 
     function logoutOnline() {
       session = null;
+      portalPreview = null;
+      document.getElementById('main-view').innerHTML = '';
+      document.getElementById('portal-preview-bar').replaceChildren();
       clearInterval(bannerTimer);
       bannerTimer = null;
       closeModal();
@@ -1054,22 +1223,25 @@
       renderLoginGate();
     }
 
-    async function refreshOnlineView() {
-      await loadStore();
+    function refreshOnlineView() {
+      loadStore();
       renderApp();
-      showToast('Đã đồng bộ dữ liệu mới nhất từ máy chủ!', 'info');
+      showToast('Đã tải lại dữ liệu lưu trong trình duyệt này.', 'info');
     }
 
     // =========================================================================
     // 4. ĐIỀU HƯỚNG & MASTER RENDERER
     // =========================================================================
     function getNavItems() {
-      const role = session?.role;
+      const viewSession = portalPreview || session;
+      const role = viewSession?.role;
+      if (!role) return [];
       if (role === 'teacher') {
         return [
           { id: 'overview', icon: '📊', label: 'Tổng quan & 7 ngày' },
           { id: 'week-plan', icon: '📅', label: 'Kế hoạch tuần' },
           { id: 'cards', icon: '🐼', label: 'Thẻ HS & Khen/Phạt' },
+          { id: 'portal-manager', icon: '🖥️', label: 'Quản lý thẻ HS & PH' },
           { id: 'attendance', icon: '📋', label: 'Điểm danh & Cảnh báo' },
           { id: 'tools', icon: '🎡', label: 'Gọi tên • Đếm ngược • Chỗ ngồi' },
           { id: 'contacts', icon: '📞', label: 'Danh bạ PH (Gọi/Zalo)' },
@@ -1085,9 +1257,10 @@
         ];
       }
       if (role === 'student') {
-        const st = getStudent(session.stt);
+        const st = findPortalStudent(viewSession.stt);
         const items = [
-          { id: 'student-home', icon: '🏠', label: 'Góc Học tập của em' }
+          { id: 'student-home', icon: '🏠', label: 'Góc Học tập của em' },
+          { id: 'week-plan', icon: '📅', label: 'Kế hoạch tuần' }
         ];
         if (st && st.isTeamLeader) {
           items.push({ id: 'student-team-points', icon: '⭐', label: `Chấm điểm Tổ ${st.group} (Tuần)` });
@@ -1114,14 +1287,23 @@
     }
 
     function switchTab(tab) {
+      if (!getNavItems().some(item => item.id === tab)) return;
+      if (tab === 'confessions' || tab === 'student-confess') syncStoredConfessions();
       currentTab = tab;
       renderApp();
     }
 
     function renderApp() {
       if (!session) return renderLoginGate();
+      syncClassWeek();
       applyTheme();
-      const isTeacher = session.role === 'teacher';
+      if (portalPreview && !findPortalStudent(portalPreview.stt)) {
+        return closePortalPreview();
+      }
+      const viewSession = portalPreview || session;
+      const isTeacher = viewSession.role === 'teacher';
+      const navItems = getNavItems();
+      if (!navItems.some(item => item.id === currentTab)) currentTab = navItems[0].id;
       document.title = `EduConnect AI • Lớp ${appState.className} – ${appState.schoolName}`;
       document.getElementById('hdr-badge').textContent = appState.className;
       document.getElementById('hdr-title').textContent = `EduConnect AI • Lớp ${appState.className}`;
@@ -1132,14 +1314,14 @@
         el.style.display = isTeacher ? '' : 'none';
       });
 
-      const st = session.stt ? getStudent(session.stt) : null;
+      const st = viewSession.stt ? findPortalStudent(viewSession.stt) : null;
       document.getElementById('sidebar-role-name').textContent =
         isTeacher ? `GVCN ${appState.teacherName}` :
-        session.role === 'student' ? (st ? `HS #${st.stt} ${st.name}` : 'Học sinh') : (st ? `PH em ${st.name}` : 'Phụ huynh');
+        viewSession.role === 'student' ? (st ? `HS #${st.stt} ${st.name}` : 'Học sinh') : (st ? `PH em ${st.name}` : 'Phụ huynh');
       document.getElementById('sidebar-role-meta').textContent =
         isTeacher ? `${appState.students.length}/${appState.students.length} HS • Tuần ${appState.currentWeek}` :
-        (session.role === 'student' && st?.isTeamLeader) ? `⭐ Tổ trưởng Tổ ${st.group} • Lớp ${appState.className}` : `Lớp ${appState.className}${st ? ' • Tổ ' + st.group : ''}`;
-      document.getElementById('sidebar-nav').innerHTML = getNavItems().map(item => `
+        (viewSession.role === 'student' && st?.isTeamLeader) ? `⭐ Tổ trưởng Tổ ${st.group} • Lớp ${appState.className}` : `Lớp ${appState.className}${st ? ' • Tổ ' + st.group : ''}`;
+      document.getElementById('sidebar-nav').innerHTML = navItems.map(item => `
         <button onclick="switchTab('${item.id}')" class="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all ${
           currentTab === item.id ? 'bg-gradient-to-r from-sky-600 to-violet-600 text-white shadow-md' : 'text-slate-700 hover:bg-violet-50/80'
         }">
@@ -1147,10 +1329,12 @@
         </button>`).join('');
 
       renderSchoolBanner();
+      renderPortalPreviewBar();
 
       const view = document.getElementById('main-view');
       if (currentTab === 'overview') view.innerHTML = renderOverviewView();
       else if (currentTab === 'week-plan') view.innerHTML = renderWeekPlanView();
+      else if (currentTab === 'portal-manager') view.innerHTML = renderPortalManager();
       else if (currentTab === 'cards') view.innerHTML = renderCardsView();
       else if (currentTab === 'attendance') view.innerHTML = renderAttendanceView();
       else if (currentTab === 'tools') { view.innerHTML = renderToolsView(); if (activeToolSubTab === 'random' && randomMode === 'wheel') drawLuckyWheel(); }
@@ -1925,35 +2109,57 @@
     // =========================================================================
     // 8. CÁC MỤC CHỨC NĂNG KHÁC (TRỐNG SẠCH — GVCN / HS / PH TỰ CẬP NHẬT)
     // =========================================================================
+    const weekPlanFields = [
+      { key: 'teacher', label: 'Việc GVCN thực hiện', roles: ['teacher'] },
+      { key: 'learning', label: 'Nhiệm vụ học sinh', roles: ['teacher', 'student', 'parent'] },
+      { key: 'events', label: 'Kiểm tra và hoạt động', roles: ['teacher', 'student', 'parent'] },
+      { key: 'family', label: 'Gia đình phối hợp', roles: ['teacher', 'parent'] },
+      { key: 'reflection', label: 'Học sinh tự đánh giá cuối tuần', roles: ['teacher', 'student'] },
+      { key: 'review', label: 'Theo dõi và nhận xét của GVCN', roles: ['teacher', 'parent'] }
+    ];
+
+    function renderWeekPlanShortcut() {
+      const week = Number(appState.currentWeek);
+      const plan = appState.weeklyPlans[week]?.published;
+      if (!plan) return '';
+      return `<section class="glass-card rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div><h3 class="text-sm font-extrabold">Kế hoạch tuần ${week}</h3>
+        <p class="text-xs text-slate-600">${escapeHtml(plan.title)}</p></div>
+        <button type="button" onclick="selectedPlanWeek=${week}; switchTab('week-plan')"
+          class="px-3 py-1.5 rounded-xl bg-sky-700 text-white text-xs font-bold">Xem kế hoạch</button>
+      </section>`;
+    }
+
     function renderWeekPlanView() {
+      const role = (portalPreview || session).role;
       const rec = appState.weeklyPlans[selectedPlanWeek];
-      const plan = session.role === 'teacher' ? (rec?.draft || rec?.published) : rec?.published;
+      const plan = role === 'teacher' ? (rec?.draft || rec?.published) : rec?.published;
       return `
         <div class="glass-card rounded-3xl p-5 wp-panel">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <div><h2 class="text-base font-extrabold text-slate-900">📅 Kế hoạch Tuần ${selectedPlanWeek} • Lớp ${escapeHtml(appState.className)}</h2><p class="text-xs text-slate-500">Năm học ${escapeHtml(appState.schoolYear)} • ${escapeHtml(appState.semester)}</p></div>
             <div class="flex gap-2">
-              <select onchange="selectedPlanWeek=Number(this.value); renderApp()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-extrabold">
+              <select aria-label="Chọn tuần" onchange="selectedPlanWeek=Number(this.value); renderApp()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-extrabold">
                 ${Array.from({length:35},(_,i)=>i+1).map(w=>`<option value="${w}" ${w===selectedPlanWeek?'selected':''}>Tuần ${w}</option>`).join('')}
               </select>
-              ${session.role === 'teacher' ? `<button onclick="openWeekPlanModal()" class="px-3.5 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold">${plan ? '✏️ Chỉnh sửa' : '+ Soạn kế hoạch'}</button>` : ''}
+              ${role === 'teacher' ? `<button onclick="openWeekPlanModal()" class="px-3.5 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold">${plan ? '✏️ Chỉnh sửa' : '+ Soạn kế hoạch'}</button>` : ''}
             </div>
           </div>
           ${plan ? `
             <div class="wp-plan text-xs">
-              ${session.role === 'teacher' && rec?.draft ? `<div class="wp-draft">Đang xem bản nháp (Phụ huynh chỉ thấy khi bấm Đăng cho phụ huynh).</div>` : ''}
+              ${role === 'teacher' && rec?.draft ? `<div class="wp-draft">Đang xem bản nháp. Học sinh và phụ huynh tiếp tục xem nội dung đã đăng, nếu có.</div>` : ''}
               <div class="text-sm font-extrabold text-sky-900">${escapeHtml(plan.title || `Kế hoạch Tuần ${selectedPlanWeek}`)}</div>
-              ${plan.learning ? `<div class="wp-section"><strong class="text-sky-700">1. Học tập &amp; Nhiệm vụ:</strong><p class="text-slate-700 mt-0.5 whitespace-pre-line">${escapeHtml(plan.learning)}</p></div>` : ''}
-              ${plan.events ? `<div class="wp-section"><strong class="text-sky-700">2. Lịch kiểm tra &amp; Hoạt động:</strong><p class="text-slate-700 mt-0.5 whitespace-pre-line">${escapeHtml(plan.events)}</p></div>` : ''}
-              ${plan.family ? `<div class="wp-section"><strong class="text-sky-700">3. Gia đình phối hợp:</strong><p class="text-slate-700 mt-0.5 whitespace-pre-line">${escapeHtml(plan.family)}</p></div>` : ''}
-              ${plan.review ? `<div class="wp-section"><strong class="text-sky-700">4. Nhận xét GVCN:</strong><p class="text-slate-700 mt-0.5 whitespace-pre-line">${escapeHtml(plan.review)}</p></div>` : ''}
+              ${weekPlanFields.filter(field => field.roles.includes(role) && plan[field.key]).map(field => `
+                <div class="wp-section"><strong class="text-sky-700">${field.label}</strong>
+                  <p class="text-slate-700 mt-0.5 whitespace-pre-line">${escapeHtml(plan[field.key])}</p></div>`).join('')}
             </div>` : `
             <div class="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
-              Chưa có kế hoạch cho Tuần ${selectedPlanWeek}. ${session.role === 'teacher' ? 'Bấm <strong>+ Soạn kế hoạch</strong> để GVCN tự nhập.' : ''}
+              Chưa có kế hoạch cho Tuần ${selectedPlanWeek}. ${role === 'teacher' ? 'Bấm <strong>+ Soạn kế hoạch</strong> để GVCN tự nhập.' : ''}
             </div>`}
         </div>`;
     }
     function openWeekPlanModal() {
+      if (session?.role !== 'teacher' || portalPreview) return;
       const rec = appState.weeklyPlans[selectedPlanWeek] || {};
       const p = rec.draft || rec.published || {};
       document.getElementById('modal-root').innerHTML = `
@@ -1961,12 +2167,12 @@
           <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto animate-fade-in">
             <h3 class="font-extrabold text-slate-900 text-base">📅 Soạn Kế hoạch Tuần ${selectedPlanWeek}</h3>
             <input id="wp-t" type="text" value="${escapeHtml(p.title||'')}" placeholder="Chủ đề tuần..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
-            <textarea id="wp-l" rows="2" placeholder="1. Học tập & nhiệm vụ của con..." class="w-full p-2.5 rounded-xl border border-slate-200 text-xs">${escapeHtml(p.learning||'')}</textarea>
-            <textarea id="wp-e" rows="2" placeholder="2. Lịch kiểm tra & hoạt động..." class="w-full p-2.5 rounded-xl border border-slate-200 text-xs">${escapeHtml(p.events||'')}</textarea>
-            <textarea id="wp-f" rows="2" placeholder="3. Việc gia đình phối hợp..." class="w-full p-2.5 rounded-xl border border-slate-200 text-xs">${escapeHtml(p.family||'')}</textarea>
-            <textarea id="wp-r" rows="2" placeholder="4. Nhận xét cuối tuần của GVCN..." class="w-full p-2.5 rounded-xl border border-slate-200 text-xs">${escapeHtml(p.review||'')}</textarea>
+            ${weekPlanFields.map(field => `
+              <label class="block text-xs font-bold text-slate-700">${field.label}
+                <textarea id="wp-${field.key}" rows="3" class="mt-1 w-full p-2.5 rounded-xl border border-slate-200 text-xs font-normal">${escapeHtml(p[field.key] || '')}</textarea>
+              </label>`).join('')}
             <div class="flex flex-wrap gap-2">
-              <button onclick="saveWeekPlan(true)" class="flex-1 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Đăng cho phụ huynh</button>
+              <button onclick="saveWeekPlan(true)" class="flex-1 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Đăng cho HS và PH</button>
               <button onclick="saveWeekPlan(false)" class="flex-1 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold">Lưu nháp</button>
               <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Đóng</button>
             </div>
@@ -1974,16 +2180,18 @@
         </div>`;
     }
     function saveWeekPlan(publish) {
+      if (session?.role !== 'teacher' || portalPreview) return;
       const content = {
         title: document.getElementById('wp-t').value.trim(),
-        learning: document.getElementById('wp-l').value.trim(),
-        events: document.getElementById('wp-e').value.trim(),
-        family: document.getElementById('wp-f').value.trim(),
-        review: document.getElementById('wp-r').value.trim()
+        ...Object.fromEntries(weekPlanFields.map(({ key }) => [key, document.getElementById('wp-' + key).value.trim()]))
       };
-      const old = appState.weeklyPlans[selectedPlanWeek] || {};
-      appState.weeklyPlans[selectedPlanWeek] = publish ? { published: content } : { ...old, draft: content };
-      saveStore(publish ? `Đã đăng Kế hoạch Tuần ${selectedPlanWeek} cho Phụ huynh!` : `Đã lưu nháp Kế hoạch Tuần ${selectedPlanWeek}!`);
+      const old = appState.weeklyPlans;
+      const record = old[selectedPlanWeek] || {};
+      appState.weeklyPlans = { ...old, [selectedPlanWeek]: publish ? { published: content } : { ...record, draft: content } };
+      if (!saveStore(publish ? `Đã đăng Kế hoạch Tuần ${selectedPlanWeek} cho học sinh và phụ huynh.` : `Đã lưu nháp Kế hoạch Tuần ${selectedPlanWeek}.`)) {
+        appState.weeklyPlans = old;
+        return;
+      }
       closeModal();
       renderApp();
     }
@@ -2040,12 +2248,17 @@
     }
 
     function toggleStudentTeamLeader(stt) {
-      const s = getStudent(stt);
-      if (!s) return;
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const s = findPortalStudent(stt);
+      if (!s || ![1, 2, 3, 4].includes(Number(s.group))) return;
+      const sameTeam = appState.students.filter(student => Number(student.group) === Number(s.group));
+      const previous = sameTeam.map(student => student.isTeamLeader);
       const willBe = !s.isTeamLeader;
-      appState.students.forEach(x => { if (x.group === s.group) x.isTeamLeader = false; });
-      s.isTeamLeader = willBe;
-      saveStore(willBe ? `Đã chọn #${s.stt} ${s.name} làm Tổ trưởng Tổ ${s.group} (có quyền nhập điểm tổ viên)!` : `Đã bỏ chức danh Tổ trưởng của ${s.name}.`);
+      for (const student of sameTeam) student.isTeamLeader = student === s && willBe;
+      if (!saveStore(willBe ? `Đã chọn #${s.stt} ${s.name} làm Tổ trưởng Tổ ${s.group} (có quyền nhập điểm tổ viên)!` : `Đã bỏ chức danh Tổ trưởng của ${s.name}.`)) {
+        sameTeam.forEach((student, index) => { student.isTeamLeader = previous[index]; });
+        return;
+      }
       renderApp();
     }
     function openStudentRewardModal(stt) {
@@ -2845,7 +3058,7 @@
         <div class="glass-card rounded-3xl p-5 space-y-3">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <h2 class="text-base font-extrabold text-slate-900">📒 Sổ đầu bài Tuần ${appState.currentWeek}</h2>
-            ${session.role === 'teacher' ? `<button onclick="openAddLogbookModal()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold">+ Ghi tiết Sổ đầu bài</button>` : ''}
+            ${(portalPreview || session).role === 'teacher' ? `<button onclick="openAddLogbookModal()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold">+ Ghi tiết Sổ đầu bài</button>` : ''}
           </div>
           ${appState.logbookEntries.map(e => `
             <div class="p-4 rounded-2xl bg-white border border-slate-200 text-xs space-y-1.5">
@@ -2855,6 +3068,7 @@
         </div>`;
     }
     function openAddLogbookModal() {
+      if (session?.role !== 'teacher' || portalPreview) return;
       document.getElementById('modal-root').innerHTML = `
         <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
           <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-3 animate-fade-in">
@@ -2877,14 +3091,34 @@
     }
 
     function getConductWeek(w) {
-      let rec = appState.weeks.find(x => x.week === w);
+      let rec = appState.weeks.find(x => Number(x.week) === Number(w));
       if (!rec) { rec = { week: w, theme: '', teamScores: [null, null, null, null], summary: '' }; appState.weeks.push(rec); }
       return rec;
     }
+    function updateConductTeamScore(index, rawValue, delta = 0) {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const week = getConductWeek(selectedConductWeek);
+      const oldScore = week.teamScores[index];
+      const wasSample = week.sampleTeams?.[index] === true;
+      const value = delta ? Number(oldScore ?? 0) + delta : rawValue.trim() === '' ? null : Number(rawValue);
+      if (value !== null && !Number.isFinite(value)) {
+        document.getElementById('conduct-score-' + index).value = oldScore ?? '';
+        return;
+      }
+      week.teamScores[index] = value === null ? null : Math.max(0, Math.min(100, value));
+      if (week.sampleTeams) week.sampleTeams[index] = Boolean(delta && wasSample);
+      if (!saveStore()) {
+        week.teamScores[index] = oldScore;
+        if (week.sampleTeams) week.sampleTeams[index] = wasSample;
+      }
+      document.getElementById('conduct-score-' + index).value = week.teamScores[index] ?? '';
+      document.getElementById('conduct-sample-' + index).hidden = !week.sampleTeams?.[index];
+    }
+
     function renderConductView() {
       const wk = getConductWeek(selectedConductWeek);
       const wkMap = (appState.teamWeeklyPoints && appState.teamWeeklyPoints[selectedConductWeek]) || {};
-      const detailMembers = appState.students.filter(s => s.group === conductDetailGroup);
+      const detailMembers = appState.students.filter(s => Number(s.group) === conductDetailGroup);
       const leader = detailMembers.find(s => s.isTeamLeader);
       return `
         <div class="space-y-4">
@@ -2900,10 +3134,11 @@
               ${wk.teamScores.map((sc, i) => `
                 <div class="p-4 rounded-2xl bg-white border border-slate-200 text-center space-y-2">
                   <div class="text-xs font-extrabold text-violet-800">🚩 Tổ ${i + 1}</div>
-                  <input type="number" min="0" max="100" value="${sc===null?'':sc}" placeholder="Chưa nhập" onchange="getConductWeek(selectedConductWeek).teamScores[${i}]=this.value===''?null:Number(this.value); saveStore(); renderApp()" class="w-24 mx-auto text-center text-base font-extrabold text-sky-700 px-2 py-1 rounded-xl border border-slate-200 bg-slate-50" />
+                  <div id="conduct-sample-${i}" ${wk.sampleTeams?.[i] ? '' : 'hidden'} class="text-[11px] font-bold text-amber-800">Điểm minh họa</div>
+                  <input type="number" id="conduct-score-${i}" aria-label="Điểm Tổ ${i + 1}" min="0" max="100" value="${escapeHtml(sc ?? '')}" placeholder="Chưa nhập" onchange="updateConductTeamScore(${i}, this.value)" class="w-24 mx-auto text-center text-base font-extrabold text-sky-700 px-2 py-1 rounded-xl border border-slate-200 bg-slate-50" />
                   <div class="flex justify-center gap-1.5">
-                    <button onclick="const w=getConductWeek(selectedConductWeek); w.teamScores[${i}]=Math.max(0,(w.teamScores[${i}]||0)-1); saveStore(); renderApp()" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-extrabold">-1</button>
-                    <button onclick="const w=getConductWeek(selectedConductWeek); w.teamScores[${i}]=Math.min(100,(w.teamScores[${i}]||0)+1); saveStore(); renderApp()" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-extrabold">+1</button>
+                    <button onclick="updateConductTeamScore(${i}, '', -1)" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-extrabold">-1</button>
+                    <button onclick="updateConductTeamScore(${i}, '', 1)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-extrabold">+1</button>
                   </div>
                 </div>`).join('')}
             </div>
@@ -2939,21 +3174,185 @@
               </table>
             </div>
           </div>
+          ${renderTeamWeeklyHistory(selectedConductWeek, conductDetailGroup)}
         </div>`;
     }
 
+    const CONFESSION_EXAMPLES = [
+      {
+        "week": 13,
+        "topic": "Học tập",
+        "title": "Em chưa biết bắt đầu ôn từ đâu",
+        "message": "Cô ơi, em đã có đề cương nhưng thấy nhiều phần quá nên khó bắt đầu. Cô có thể giúp em chọn hai nội dung cần ôn trước được không ạ?",
+        "reply": "Em chọn một phần em đã hiểu và một phần còn vướng. Tối nay, em xem lại ví dụ của phần còn vướng và ghi một câu hỏi để cô cùng em xem vào buổi sau."
+      },
+      {
+        "week": 14,
+        "topic": "Bạn bè",
+        "title": "Em muốn tham gia làm việc nhóm nhiều hơn",
+        "message": "Khi làm việc nhóm, em có ý kiến nhưng thường ngại nói. Em muốn lần tới được trình bày một phần nhỏ trước để quen dần ạ.",
+        "reply": "Cô sẽ sắp xếp để em chia sẻ với một bạn trước, sau đó trình bày một ý với nhóm. Em có thể viết trước một câu để bắt đầu."
+      },
+      {
+        "week": 15,
+        "topic": "Tự chủ",
+        "title": "Em dễ mất tập trung khi tự học",
+        "message": "Em hay mở điện thoại khi gặp bài khó. Sau hoạt động ROBI, em muốn thử để điện thoại sang một bên và làm xong một bài trước. Cô góp ý giúp em với ạ.",
+        "reply": "Em thử chọn một bài vừa sức và ghi rõ việc cần hoàn thành. Nếu bị vướng, đánh dấu câu khó rồi chuyển sang câu khác. Cuối buổi, em ghi lại cách nào giúp mình tập trung hơn."
+      },
+      {
+        "week": 16,
+        "topic": "Cảm xúc",
+        "title": "Em thấy hồi hộp trước bài kiểm tra",
+        "message": "Em đã ôn nhưng trước lúc kiểm tra em vẫn sợ quên bài. Cô có thể hướng dẫn em cách bình tĩnh hơn khi nhận đề không ạ?",
+        "reply": "Khi nhận đề, em hít thở chậm, đọc yêu cầu từng phần và bắt đầu từ câu em nắm chắc. Chừa vài phút cuối để đọc lại đáp án."
+      }
+    ];
+
+    function renderConfessionExamples(role) {
+      return `<section class="glass-card rounded-3xl p-5 space-y-2">
+        <h3 class="text-sm font-extrabold text-violet-900">${role === 'teacher' ? 'Mẫu tâm sự và cách phản hồi' : 'Gợi ý viết tâm sự'}</h3>
+        <p class="text-xs text-slate-600">${role === 'teacher' ? 'Tình huống minh họa, tách khỏi thư học sinh đã gửi.' : 'Em có thể tham khảo rồi viết lại bằng lời của mình.'}</p>
+        ${CONFESSION_EXAMPLES.map(sample => `<details class="rounded-xl bg-violet-50 border border-violet-100 p-3 text-xs">
+          <summary class="cursor-pointer font-bold">Tuần ${sample.week} · ${escapeHtml(sample.topic)} · ${escapeHtml(sample.title)}</summary>
+          <p class="mt-2 text-slate-700">${escapeHtml(sample.message)}</p>
+          ${role === 'teacher' ? `<p class="mt-2 rounded-lg bg-white p-2 text-slate-700"><strong>Gợi ý phản hồi:</strong> ${escapeHtml(sample.reply)}</p>` : ''}
+        </details>`).join('')}
+      </section>`;
+    }
+
+    function getConfessionKey(letter) {
+      return letter.id ? 'id:' + letter.id
+        : 'legacy:' + JSON.stringify([letter.stt, letter.date, letter.title, letter.content, letter.isAnonymous]);
+    }
+
+    function getStoredConfessionClass(store, classId) {
+      return store?.classes?.find(cls => cls.id === classId);
+    }
+
+    function syncStoredConfessions() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        for (const cls of rootStore.classes) {
+          const stored = getStoredConfessionClass(saved, cls.id);
+          if (Array.isArray(stored?.confessions)) cls.confessions = stored.confessions;
+        }
+      } catch {}
+    }
+
+    function updateStoredConfessions(edit, message) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const store = raw ? JSON.parse(raw) : rootStore;
+        const cls = getStoredConfessionClass(store, appState.id);
+        if (!cls) return showToast('Lớp này chưa được lưu. Cô hãy tải lại dữ liệu lớp.', 'warning');
+        const previous = Array.isArray(cls.confessions) ? cls.confessions : [];
+        const next = edit(previous);
+        if (!next) return;
+        const updated = { ...store, classes: store.classes.map(item => item === cls ? { ...item, confessions: next } : item) };
+        rootStore = { ...rootStore, ...updated };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore));
+        appState.confessions = next;
+        syncToSupabase();
+      } catch {
+        return showToast('Không lưu được hòm thư. Nội dung em vừa nhập vẫn còn trong ô soạn.', 'error');
+      }
+      showToast(message);
+      closeModal();
+      renderApp();
+    }
+
+    function renderConfessionReply(letter) {
+      if (!letter.reply) return '';
+      return `<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
+        <div class="flex flex-wrap justify-between gap-2">
+          <strong class="text-emerald-900">Phản hồi của GVCN</strong>
+          ${letter.replyDate ? `<span class="text-emerald-800">${escapeHtml(letter.replyDate)}</span>` : ''}
+        </div>
+        <p class="mt-1 whitespace-pre-wrap break-words text-slate-800">${escapeHtml(letter.reply)}</p>
+      </div>`;
+    }
+
     function renderConfessionsView() {
+      if (session?.role !== 'teacher' || portalPreview) return '';
+      const letters = appState.confessions;
+      const pending = letters.filter(letter => !letter.reply).length;
       return `
-        <div class="glass-card rounded-3xl p-5 space-y-3">
-          <h2 class="text-base font-extrabold text-slate-900">💌 Hòm thư "Điều em muốn nói" (${appState.confessions.length})</h2>
-          ${appState.confessions.map(c => `<div class="p-4 rounded-2xl bg-white border border-slate-200 text-xs space-y-1.5"><div class="flex justify-between font-extrabold text-violet-700"><span>${c.isAnonymous?'🕵️ Học sinh ẩn danh':'#'+c.stt+' '+escapeHtml(getStudent(c.stt).name)}</span><span class="text-slate-400">${c.date}</span></div><div class="font-extrabold text-slate-900">${escapeHtml(c.title)}</div><p class="text-slate-700">${escapeHtml(c.content)}</p></div>`).join('') || '<div class="p-8 rounded-2xl bg-violet-50/70 border border-dashed border-violet-300 text-center text-xs text-slate-600">Chưa có chia sẻ nào từ học sinh.</div>'}
+        <div class="space-y-4">
+          <section class="glass-card rounded-3xl p-5 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <h2 class="text-base font-extrabold">💌 Hòm thư "Điều em muốn nói" (${letters.length})</h2>
+              <span class="text-xs font-bold text-violet-800">${pending} thư chờ trả lời</span>
+            </div>
+            ${letters.map((letter, index) => `<article class="p-4 rounded-2xl bg-white border border-slate-200 text-xs space-y-2">
+              <div class="flex flex-wrap justify-between gap-2 font-bold text-violet-700">
+                <span>${letter.isAnonymous ? 'Học sinh ẩn danh' : '#' + escapeHtml(letter.stt) + ' ' + escapeHtml(findPortalStudent(letter.stt)?.name)}</span>
+                <span class="text-slate-500">${escapeHtml(letter.date)}</span>
+              </div>
+              <h3 class="font-extrabold">${escapeHtml(letter.title)}</h3>
+              <p class="whitespace-pre-wrap break-words text-slate-700">${escapeHtml(letter.content)}</p>
+              ${letter.reply ? renderConfessionReply(letter) : `<button type="button" onclick="openConfessionReplyEditor(${index})" class="px-3 py-1.5 rounded-xl bg-violet-700 text-white font-bold">Trả lời học sinh</button>`}
+            </article>`).join('') || '<p class="text-xs text-slate-500">Chưa có thư học sinh gửi.</p>'}
+          </section>
+          ${renderConfessionExamples('teacher')}
         </div>`;
+    }
+
+    let confessionReplyTarget = null;
+
+    function openConfessionReplyEditor(index) {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const letter = appState.confessions[index];
+      if (!letter || letter.reply) return;
+      const key = getConfessionKey(letter);
+      const occurrence = appState.confessions.slice(0, index).filter(item => getConfessionKey(item) === key).length;
+      confessionReplyTarget = { classId: appState.id, key, occurrence };
+      document.getElementById('modal-root').innerHTML = `<div class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <form role="dialog" aria-modal="true" aria-labelledby="confession-reply-title" onsubmit="sendConfessionReply(event)" class="w-full max-w-lg max-h-[88vh] overflow-auto rounded-3xl bg-white p-5 shadow-2xl space-y-3">
+          <h3 id="confession-reply-title" class="font-extrabold">Trả lời thư “${escapeHtml(letter.title)}”</h3>
+          <p class="text-xs text-slate-600 whitespace-pre-wrap break-words">${escapeHtml(letter.content)}</p>
+          <label for="cf-reply" class="block text-xs font-bold">Lời nhắn của GVCN</label>
+          <textarea id="cf-reply" rows="5" maxlength="2000" required class="w-full rounded-xl border border-slate-300 p-3 text-sm"></textarea>
+          <div class="flex gap-2">
+            <button type="submit" class="px-3 py-2 rounded-xl bg-violet-700 text-white text-xs font-bold">Gửi phản hồi</button>
+            <button type="button" onclick="closeModal()" class="px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold">Đóng</button>
+          </div>
+        </form></div>`;
+    }
+
+    function sendConfessionReply(event) {
+      event.preventDefault();
+      const target = confessionReplyTarget;
+      if (session?.role !== 'teacher' || portalPreview || target?.classId !== appState.id) return;
+      const reply = document.getElementById('cf-reply')?.value.trim();
+      if (!reply) return showToast('Cô nhập phản hồi trước khi gửi.', 'warning');
+      updateStoredConfessions(letters => {
+        const letter = letters.filter(item => getConfessionKey(item) === target.key)[target.occurrence];
+        if (!letter || letter.reply) {
+          showToast('Thư đã thay đổi hoặc đã được trả lời. Cô bấm Cập nhật để xem lại.', 'warning');
+          return;
+        }
+        return letters.map(item => item === letter ? { ...item, reply, replyDate: schoolCalendarDay().split('-').reverse().join('/') } : item);
+      }, 'Đã lưu phản hồi vào lịch sử thư của học sinh.');
+    }
+
+    function sendStudentConfession(event) {
+      event.preventDefault();
+      if (session?.role !== 'student' || portalPreview || !findPortalStudent(session.stt)) return;
+      const title = document.getElementById('cf-t').value.trim();
+      const content = document.getElementById('cf-c').value.trim();
+      if (!title || !content) return showToast('Em nhập cả tiêu đề và nội dung nhé.', 'warning');
+      updateStoredConfessions(letters => [{
+        id: crypto.randomUUID(),
+        stt: Number(session.stt), isAnonymous: true, title, content,
+        date: schoolCalendarDay().split('-').reverse().join('/')
+      }, ...letters], 'Đã lưu thư trong hòm thư GVCN.');
     }
 
     function renderGalleryView() {
       const cats = ['all', 'Học tập & Ôn thi', 'Nề nếp & Chào cờ', 'Phong trào 50 năm Chi Lăng', 'Sinh hoạt lớp & Ngoại khóa'];
-      const isTeacher = session.role === 'teacher';
-      const canAdd = isTeacher || session.role === 'student';
+      const isTeacher = (portalPreview || session).role === 'teacher';
+      const canAdd = isTeacher || (portalPreview || session).role === 'student';
       const pending = appState.activities.filter(a => a.status === 'pending');
       const approved = appState.activities.filter(a => a.status !== 'pending' && (galleryFilter === 'all' || a.category === galleryFilter));
 
@@ -2963,10 +3362,10 @@
             <div>
               <h2 class="text-base font-extrabold text-slate-900">📸 Ảnh &amp; Hoạt động Lớp ${escapeHtml(appState.className)}</h2>
               <p class="text-xs text-slate-500">
-                ${isTeacher ? 'GVCN có thể đăng ảnh trực tiếp từ máy tính/điện thoại, xem trước và duyệt ảnh học sinh gửi.' : session.role === 'student' ? 'Ảnh em tải lên sẽ vào hàng chờ GVCN duyệt trước khi hiện trong album lớp.' : 'Phụ huynh xem các hình ảnh hoạt động mới nhất của lớp (chế độ chỉ xem).'}
+                ${isTeacher ? 'GVCN có thể đăng ảnh trực tiếp từ máy tính/điện thoại, xem trước và duyệt ảnh học sinh gửi.' : (portalPreview || session).role === 'student' ? 'Ảnh em tải lên sẽ vào hàng chờ GVCN duyệt trước khi hiện trong album lớp.' : 'Phụ huynh xem các hình ảnh hoạt động mới nhất của lớp (chế độ chỉ xem).'}
               </p>
             </div>
-            ${canAdd ? `<button onclick="openAddActivityModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-violet-600 text-white text-xs font-extrabold shadow-sm">${isTeacher ? '+ Đăng ảnh hoạt động' : '+ Gửi ảnh chờ GVCN duyệt'}</button>` : '<span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">👁️ Chế độ Chỉ xem</span>'}
+            ${canAdd && !portalPreview ?  `<button onclick="openAddActivityModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-violet-600 text-white text-xs font-extrabold shadow-sm">${isTeacher ? '+ Đăng ảnh hoạt động' : '+ Gửi ảnh chờ GVCN duyệt'}</button>` : '<span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">👁️ Chế độ Chỉ xem</span>'}
           </div>
 
           ${isTeacher && pending.length ? `
@@ -2988,7 +3387,7 @@
                     </div>
                   </div>`).join('')}
               </div>
-            </section>` : session.role === 'student' && pending.some(a => a.authorStt === session.stt) ? `
+            </section>` : (portalPreview || session).role === 'student' && pending.some(a => a.authorStt === (portalPreview || session).stt) ? `
             <div class="glass-card rounded-2xl p-3.5 text-xs font-bold text-violet-800 bg-violet-50 border border-violet-200">
               ⏳ Em đang có ảnh chờ GVCN duyệt đăng lên album lớp.
             </div>` : ''}
@@ -3027,6 +3426,7 @@
     }
 
     function openAddActivityModal() {
+      if (!session || portalPreview) return;
       pendingUploadImg = '';
       const isTeacher = session.role === 'teacher';
       document.getElementById('modal-root').innerHTML = `
@@ -3085,6 +3485,7 @@
     }
 
     function saveNewActivity() {
+      if (!session || portalPreview) return;
       const title = (document.getElementById('act-t')?.value || '').trim();
       const category = document.getElementById('act-c')?.value || 'Học tập & Ôn thi';
       const desc = (document.getElementById('act-d')?.value || '').trim();
@@ -3149,12 +3550,13 @@
         <div class="glass-card rounded-3xl p-5 space-y-3">
           <div class="flex justify-between items-center gap-2">
             <h2 class="text-base font-extrabold text-slate-900">✍️ Blog Học sinh Lớp ${escapeHtml(appState.className)}</h2>
-            ${session.role !== 'parent' ? `<button onclick="openAddBlogModal()" class="px-3.5 py-1.5 rounded-xl bg-violet-600 text-white text-xs font-extrabold">+ Viết bài Blog</button>` : '<span class="text-xs font-bold text-slate-500">👁️ Chế độ Chỉ xem</span>'}
+            ${!portalPreview && session.role !== 'parent' ? `<button onclick="openAddBlogModal()" class="px-3.5 py-1.5 rounded-xl bg-violet-600 text-white text-xs font-extrabold">+ Viết bài Blog</button>` : '<span class="text-xs font-bold text-slate-500">👁️ Chế độ Chỉ xem</span>'}
           </div>
           ${appState.blogPosts.map(p => `<article class="p-4 rounded-2xl bg-white border border-slate-200 space-y-1.5 text-xs"><div class="font-extrabold text-violet-700">✍️ ${escapeHtml(p.authorName)} • ${p.date}</div><h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(p.title)}</h3><p class="text-slate-700 whitespace-pre-line">${escapeHtml(p.content)}</p></article>`).join('') || '<div class="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">Chưa có bài viết Blog nào.</div>'}
         </div>`;
     }
     function openAddBlogModal() {
+      if (!session || portalPreview) return;
       document.getElementById('modal-root').innerHTML = `
         <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
           <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-3 animate-fade-in">
@@ -3170,20 +3572,21 @@
     }
 
     function renderAIChatView() {
-      const hist = appState.chatHistories[session.role] || [];
+      const hist = appState.chatHistories[(portalPreview || session).role] || [];
       return `
         <div class="glass-card rounded-3xl p-5 space-y-3">
-          <h2 class="text-base font-extrabold text-slate-900">✨ Trợ lý AI EduConnect (${session.role==='teacher'?'GVCN':session.role==='student'?'Gia sư học tập':'Đồng hành Phụ huynh'})</h2>
+          <h2 class="text-base font-extrabold text-slate-900">✨ Trợ lý AI EduConnect (${(portalPreview || session).role==='teacher'?'GVCN':(portalPreview || session).role==='student'?'Gia sư học tập':'Đồng hành Phụ huynh'})</h2>
           <div class="space-y-2 max-h-72 overflow-y-auto p-3 rounded-2xl bg-slate-50 border border-slate-200">
             ${hist.map(m => `<div class="p-3 rounded-2xl text-xs whitespace-pre-line ${m.role==='user'?'bg-sky-600 text-white ml-10':'bg-white border border-slate-200 mr-10'}">${escapeHtml(m.text)}</div>`).join('') || '<p class="text-xs text-slate-400 text-center py-4">Hãy đặt câu hỏi cho Trợ lý AI...</p>'}
           </div>
           <div class="flex gap-2">
-            <input id="ai-inp" type="text" placeholder="Nhập câu hỏi..." onkeydown="if(event.key==='Enter') sendAI()" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
-            <button onclick="sendAI()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-violet-600 text-white text-xs font-extrabold">Gửi AI ✨</button>
+            <input ${portalPreview ? 'disabled' : ''} id="ai-inp" type="text" placeholder="Nhập câu hỏi..." onkeydown="if(event.key==='Enter') sendAI()" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+            <button ${portalPreview ? 'disabled' : ''} onclick="sendAI()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-violet-600 text-white text-xs font-extrabold">Gửi AI ✨</button>
           </div>
         </div>`;
     }
     function sendAI() {
+      if (!session || portalPreview) return;
       const inp = document.getElementById('ai-inp');
       const q = (inp?.value || '').trim();
       if (!q) return;
@@ -3195,86 +3598,196 @@
 
     // Cổng Học sinh & Phụ huynh
     function getTeamWeeklyRecord(week, stt) {
-      if (!appState.teamWeeklyPoints) appState.teamWeeklyPoints = {};
-      if (!appState.teamWeeklyPoints[week]) appState.teamWeeklyPoints[week] = {};
-      return appState.teamWeeklyPoints[week][stt] || { score: '', note: '', updatedAt: '' };
+      return appState.teamWeeklyPoints?.[week]?.[stt] || { score: '', note: '', updatedAt: '' };
     }
 
-    function updateMemberWeeklyScore(week, stt, rawVal) {
-      const me = getStudent(session?.stt);
-      const target = getStudent(stt);
-      if (!me || !me.isTeamLeader || !target || target.group !== me.group) {
-        return showToast('🔒 Chỉ Tổ trưởng mới được nhập điểm cho thành viên trong Tổ của mình!', 'error');
-      }
-      if (!appState.teamWeeklyPoints) appState.teamWeeklyPoints = {};
-      if (!appState.teamWeeklyPoints[week]) appState.teamWeeklyPoints[week] = {};
-      const old = appState.teamWeeklyPoints[week][stt] || { score: '', note: '' };
-      const trimmed = String(rawVal ?? '').trim();
-      const score = trimmed === '' ? '' : Math.max(0, Math.min(100, Number(trimmed)));
-      appState.teamWeeklyPoints[week][stt] = {
-        ...old,
-        score: isNaN(score) ? '' : score,
-        updatedBy: me.name,
-        updatedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' • ' + TODAY_LABEL
+    function getTeamWeeklySubmissions(week, group) {
+      return appState.teamWeeklySubmissions?.[week]?.[group] || [];
+    }
+
+    function formatTeamSubmissionTime(value) {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    }
+
+    function renderTeamWeeklyHistory(week, group) {
+      const submissions = getTeamWeeklySubmissions(week, group);
+      const previousWeeks = Object.keys(appState.teamWeeklySubmissions || {}).map(Number)
+        .filter(w => isTeamScoringWeek(w) && getTeamWeeklySubmissions(w, group).length > 0)
+        .sort((a, b) => a - b);
+      return `<section class="glass-card rounded-3xl p-5 space-y-3">
+        <h3 class="text-sm font-extrabold text-slate-900">Lịch sử bảng điểm Tổ ${group} · Tuần ${week}</h3>
+        ${previousWeeks.length ? `<div class="flex flex-wrap gap-1.5" aria-label="Các tuần đã lưu tổng hợp">
+          ${previousWeeks.map(w => `<button type="button" onclick="selectedConductWeek=${w}; renderApp()" aria-pressed="${w === week}"
+            class="px-2.5 py-1 rounded-full border text-xs font-bold ${w === week ? 'bg-violet-700 text-white border-violet-700' : 'bg-white text-slate-700 border-slate-200'}">Tuần ${w} (${getTeamWeeklySubmissions(w, group).length})</button>`).join('')}
+        </div>` : ''}
+        ${submissions.length ? submissions.slice().reverse().map((submission, offset) => `
+          <details ${offset === 0 ? 'open' : ''} class="rounded-2xl border border-slate-200 bg-white p-3 text-xs">
+            <summary class="cursor-pointer font-extrabold text-slate-800">
+              Lần ${submissions.length - offset} · ${escapeHtml(formatTeamSubmissionTime(submission.savedAt))} ·
+              ${escapeHtml(submission.leader.name)} · ${escapeHtml(submission.average)}/100
+            </summary>
+            <div class="mt-2 overflow-x-auto">
+              <table class="w-full text-left">
+                <thead><tr class="border-b border-slate-200">
+                  <th scope="col" class="p-2">STT</th><th scope="col" class="p-2">Tổ viên</th>
+                  <th scope="col" class="p-2">Điểm</th><th scope="col" class="p-2">Ghi chú lúc lưu</th>
+                </tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${submission.members.map(member => `<tr>
+                    <td class="p-2">${escapeHtml(member.stt)}</td>
+                    <td class="p-2 font-bold">${escapeHtml(member.name)}</td>
+                    <td class="p-2">${escapeHtml(member.score === '' || member.score == null ? '—' : member.score)}</td>
+                    <td class="p-2 whitespace-pre-wrap">${escapeHtml(member.note || '—')}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </details>`).join('') : '<p class="text-xs text-slate-500">Tuần này chưa có bản tổng hợp trong lịch sử. Các điểm đã nhập hiện có nằm ở bảng điểm tổ viên phía trên.</p>'}
+      </section>`;
+    }
+
+    function getTeamLeaderSession() {
+      if (session?.role !== 'student' || portalPreview) return null;
+      const student = findPortalStudent(session.stt);
+      return student?.isTeamLeader && [1, 2, 3, 4].includes(Number(student.group)) ? student : null;
+    }
+
+    function isTeamScoringWeek(week) {
+      return Number.isInteger(week) && week >= 1 && week <= 35;
+    }
+
+    function getTeamWeeklyStats(week, group) {
+      const members = appState.students.filter(s => Number(s.group) === Number(group));
+      const scores = members.map(member => getTeamWeeklyRecord(week, member.stt).score)
+        .filter(score => score !== '' && score != null && Number.isFinite(Number(score)));
+      const average = scores.length ? scores.reduce((sum, score) => sum + Number(score), 0) / scores.length : null;
+      return { members, scoredCount: scores.length, average };
+    }
+
+    function saveTeamMemberWeek(week, stt, change) {
+      const leader = getTeamLeaderSession();
+      const student = findPortalStudent(stt);
+      if (!leader || !isTeamScoringWeek(week) || !student || Number(student.group) !== Number(leader.group)) return false;
+      const previous = appState.teamWeeklyPoints;
+      const record = {
+        ...getTeamWeeklyRecord(week, student.stt),
+        ...change,
+        updatedBy: leader.name,
+        updatedAt: new Date().toLocaleString('vi-VN')
       };
-      saveStore();
-      renderApp();
+      appState.teamWeeklyPoints = { ...previous, [week]: { ...previous[week], [student.stt]: record } };
+      if (!saveStore()) {
+        appState.teamWeeklyPoints = previous;
+        return false;
+      }
+      const status = document.getElementById('team-week-save-status');
+      if (status) status.textContent = `Đã lưu cho #${student.stt} · ${student.name} · Tuần ${week}.`;
+      return true;
+    }
+
+    function updateMemberWeeklyScore(week, stt, rawValue, badInput = false) {
+      const raw = String(rawValue ?? '').trim();
+      const score = raw === '' ? '' : Number(raw);
+      const valid = !badInput && (score === '' || (Number.isFinite(score) && score >= 0 && score <= 100));
+      if (!valid) showToast('Điểm phải nằm trong khoảng từ 0 đến 100.', 'warning');
+      const saved = valid && saveTeamMemberWeek(week, stt, { score });
+      const input = document.getElementById('team-week-score-' + stt);
+      if (input) input.value = getTeamWeeklyRecord(week, stt).score ?? '';
+      if (!saved) return false;
+      const leader = getTeamLeaderSession();
+      const { members, scoredCount, average } = getTeamWeeklyStats(week, leader.group);
+      const count = document.getElementById('team-week-score-count');
+      const avg = document.getElementById('team-week-score-average');
+      if (count) count.textContent = `${scoredCount}/${members.length}`;
+      if (avg) avg.textContent = average === null ? '—' : average.toFixed(1) + 'đ';
+      return true;
     }
 
     function adjustMemberWeeklyScore(week, stt, delta) {
-      const cur = getTeamWeeklyRecord(week, stt);
-      const base = (cur.score === '' || cur.score === null || cur.score === undefined) ? 0 : Number(cur.score);
-      updateMemberWeeklyScore(week, stt, Math.max(0, Math.min(100, base + delta)));
-      if (delta > 0) playTone(660, 0.08, 'triangle', 0.06);
-      else playTone(300, 0.1, 'sawtooth', 0.05);
+      const score = Number(getTeamWeeklyRecord(week, stt).score) || 0;
+      if (updateMemberWeeklyScore(week, stt, Math.max(0, Math.min(100, score + delta)))) {
+        if (delta > 0) playTone(660, 0.08, 'triangle', 0.06);
+        else playTone(300, 0.1, 'sawtooth', 0.05);
+      }
     }
 
-    function updateMemberWeeklyNote(week, stt, noteVal) {
-      const me = getStudent(session?.stt);
-      const target = getStudent(stt);
-      if (!me || !me.isTeamLeader || !target || target.group !== me.group) return;
-      if (!appState.teamWeeklyPoints) appState.teamWeeklyPoints = {};
-      if (!appState.teamWeeklyPoints[week]) appState.teamWeeklyPoints[week] = {};
-      const old = appState.teamWeeklyPoints[week][stt] || { score: '', note: '' };
-      appState.teamWeeklyPoints[week][stt] = {
-        ...old,
-        note: noteVal.trim(),
-        updatedBy: me.name,
-        updatedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' • ' + TODAY_LABEL
-      };
-      saveStore();
+    function updateMemberWeeklyNote(week, stt, rawNote) {
+      if (saveTeamMemberWeek(week, stt, { note: String(rawNote).trim() })) return;
+      const input = document.getElementById('team-week-note-' + stt);
+      if (input) input.value = getTeamWeeklyRecord(week, stt).note || '';
     }
 
     function submitTeamWeeklyToTeacher(week) {
-      const me = getStudent(session?.stt);
-      if (!me || !me.isTeamLeader) return;
-      const members = appState.students.filter(s => s.group === me.group);
-      const scored = members
-        .map(m => getTeamWeeklyRecord(week, m.stt).score)
-        .filter(v => v !== '' && v !== null && v !== undefined && !isNaN(Number(v)))
-        .map(Number);
-      if (!scored.length) {
-        return showToast('Em hãy nhập điểm cho ít nhất 1 tổ viên trước khi gửi tổng kết nhé!', 'warning');
+      const leader = getTeamLeaderSession();
+      if (!leader || !isTeamScoringWeek(week)) return;
+      const group = Number(leader.group);
+      const { members, average } = getTeamWeeklyStats(week, group);
+      if (average === null) return showToast('Em hãy nhập điểm cho ít nhất một tổ viên trước khi lưu tổng hợp.', 'warning');
+      const score = Math.round(average);
+      const snapshot = members.map(member => {
+        const { score = '', note = '' } = getTeamWeeklyRecord(week, member.stt);
+        return { stt: Number(member.stt), name: member.name, score, note };
+      });
+      const previousSubmissions = appState.teamWeeklySubmissions || {};
+      const submissions = getTeamWeeklySubmissions(week, group);
+      const last = submissions.at(-1);
+      const teamIndex = group - 1;
+      const savedScore = appState.weeks.find(record => Number(record.week) === week);
+      if (last?.leader.stt === Number(leader.stt) && last.average === score &&
+          JSON.stringify(last.members) === JSON.stringify(snapshot) &&
+          savedScore?.teamScores[teamIndex] === score && !savedScore.sampleTeams?.[teamIndex]) {
+        return showToast('Bảng điểm này đã được lưu. Hãy chỉnh điểm hoặc ghi chú nếu cần cập nhật.', 'info');
       }
-      const avg = Math.round(scored.reduce((a, b) => a + b, 0) / scored.length);
-      const conductWk = getConductWeek(week);
-      conductWk.teamScores[me.group - 1] = avg;
+      const oldWeeks = appState.weeks.slice();
+      const conduct = getConductWeek(week);
+      const record = { ...conduct, teamScores: [...conduct.teamScores] };
+      record.teamScores[teamIndex] = score;
+      if (conduct.sampleTeams) {
+        record.sampleTeams = [...conduct.sampleTeams];
+        record.sampleTeams[teamIndex] = false;
+      }
+      const submission = {
+        savedAt: new Date().toISOString(),
+        leader: { stt: Number(leader.stt), name: leader.name },
+        average: score,
+        members: snapshot
+      };
+      appState.weeks = appState.weeks.map(item => item === conduct ? record : item);
+      appState.teamWeeklySubmissions = {
+        ...previousSubmissions,
+        [week]: { ...previousSubmissions[week], [group]: [...submissions, submission] }
+      };
+      if (!saveStore()) {
+        appState.weeks = oldWeeks;
+        appState.teamWeeklySubmissions = previousSubmissions;
+        return;
+      }
+      updateTeamWeeklyHistoryStatus(week, group);
+      showToast(`Đã lưu tổng hợp Tổ ${group}, tuần ${week} · ${score}/100.`);
       playCelebrateSound();
-      saveStore(`⭐ Đã lưu & gửi bảng điểm Tổ ${me.group} Tuần ${week} lên GVCN (Điểm TB Tổ: ${avg}đ)!`);
-      renderApp();
+    }
+
+    function updateTeamWeeklyHistoryStatus(week, group) {
+      const status = document.getElementById('team-week-history-status');
+      if (status) status.textContent = getTeamWeeklyHistoryStatus(week, group);
+    }
+
+    function getTeamWeeklyHistoryStatus(week, group) {
+      const submissions = getTeamWeeklySubmissions(week, group);
+      const last = submissions.at(-1);
+      return last ? `Bản tổng hợp gần nhất: ${last.average}/100 · ${formatTeamSubmissionTime(last.savedAt)} · ${submissions.length} lần lưu.`
+        : 'Tuần này chưa lưu bản tổng hợp.';
     }
 
     function renderTeamLeaderPointsView() {
-      const me = getStudent(session?.stt);
-      if (!me || !me.isTeamLeader) {
+      const viewer = portalPreview || session;
+      const me = viewer?.role === 'student' ? findPortalStudent(viewer.stt) : null;
+      if (!me?.isTeamLeader || ![1, 2, 3, 4].includes(Number(me.group))) {
         return `<div class="glass-card rounded-3xl p-6 text-center text-xs font-bold text-rose-700">🔒 Mục này chỉ dành cho Tổ trưởng các Tổ.</div>`;
       }
-      const members = appState.students.filter(s => s.group === me.group);
-      const scoredVals = members
-        .map(m => getTeamWeeklyRecord(teamLeaderWeek, m.stt).score)
-        .filter(v => v !== '' && v !== null && v !== undefined && !isNaN(Number(v)))
-        .map(Number);
-      const avgScore = scoredVals.length ? (scoredVals.reduce((a, b) => a + b, 0) / scoredVals.length).toFixed(1) : '—';
+      if (!isTeamScoringWeek(teamLeaderWeek)) teamLeaderWeek = 1;
+      const { members, scoredCount, average } = getTeamWeeklyStats(teamLeaderWeek, me.group);
 
       return `
         <div class="space-y-4">
@@ -3287,15 +3800,21 @@
               <p class="text-xs text-slate-600 mt-0.5">Tổ trưởng <strong>#${me.stt} ${escapeHtml(me.name)}</strong> nhập điểm thi đua &amp; ghi chú cho ${members.length} thành viên Tổ ${me.group}.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <select onchange="teamLeaderWeek=Number(this.value); renderApp()" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-extrabold text-slate-800">
+              <select aria-label="Chọn tuần chấm điểm" onchange="teamLeaderWeek=Number(this.value); renderApp()" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-extrabold text-slate-800">
                 ${Array.from({ length: 35 }, (_, i) => i + 1).map(w => `<option value="${w}" ${w === teamLeaderWeek ? 'selected' : ''}>Tuần ${w}${w === appState.currentWeek ? ' (Hiện tại)' : ''}</option>`).join('')}
               </select>
-              <button onclick="submitTeamWeeklyToTeacher(${teamLeaderWeek})" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-extrabold shadow-sm hover:opacity-95">
-                💾 Lưu &amp; Gửi lên GVCN
+              <button ${portalPreview ? 'disabled' : ''} onclick="submitTeamWeeklyToTeacher(${teamLeaderWeek})" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-extrabold shadow-sm hover:opacity-95">
+                💾 Lưu tổng hợp cho GVCN
               </button>
             </div>
           </div>
 
+          <div class="text-xs space-y-1">
+            <p id="team-week-save-status" role="status" class="text-slate-600">
+              ${portalPreview ? 'GVCN đang xem bảng điểm ở chế độ chỉ xem.' : 'Điểm và ghi chú được lưu khi em rời ô nhập. Bấm Lưu tổng hợp để lưu một bản vào lịch sử của tổ.'}
+            </p>
+            <p id="team-week-history-status" aria-live="polite" class="font-bold text-emerald-800">${escapeHtml(getTeamWeeklyHistoryStatus(teamLeaderWeek, me.group))}</p>
+          </div>
           <div class="grid grid-cols-3 gap-3 text-center">
             <div class="glass-card rounded-2xl p-3.5">
               <div class="text-[11px] font-bold text-slate-500">Sĩ số Tổ ${me.group}</div>
@@ -3303,11 +3822,11 @@
             </div>
             <div class="glass-card rounded-2xl p-3.5">
               <div class="text-[11px] font-bold text-slate-500">Đã nhập Tuần ${teamLeaderWeek}</div>
-              <div class="text-xl font-extrabold text-violet-700 mt-0.5">${scoredVals.length}/${members.length}</div>
+              <div id="team-week-score-count" class="text-xl font-extrabold text-violet-700 mt-0.5">${scoredCount}/${members.length}</div>
             </div>
             <div class="glass-card rounded-2xl p-3.5">
               <div class="text-[11px] font-bold text-slate-500">Điểm TB Tổ ${me.group}</div>
-              <div class="text-xl font-extrabold text-emerald-700 mt-0.5">${avgScore}${avgScore !== '—' ? 'đ' : ''}</div>
+              <div id="team-week-score-average" class="text-xl font-extrabold text-emerald-700 mt-0.5">${average === null ? '—' : average.toFixed(1) + 'đ'}</div>
             </div>
           </div>
 
@@ -3334,18 +3853,18 @@
                           ${m.isTeamLeader ? '<span class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px]">⭐ Tổ trưởng</span>' : ''}
                         </td>
                         <td class="py-2.5 px-2 text-center whitespace-nowrap">
-                          <input type="number" min="0" max="100" step="1" value="${rec.score === '' ? '' : rec.score}" placeholder="Nhập điểm" onchange="updateMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, this.value)" class="w-24 text-center px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-extrabold text-sky-700 focus:outline-none focus:ring-2 focus:ring-violet-500" />
+                          <input ${portalPreview ? 'disabled' : ''} type="number" id="team-week-score-${m.stt}" aria-label="Điểm của ${escapeHtml(m.name)}" min="0" max="100" step="any" value="${escapeHtml(rec.score ?? '')}" placeholder="Nhập điểm" onchange="updateMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, this.value, this.validity.badInput)" class="w-24 text-center px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-extrabold text-sky-700 focus:outline-none focus:ring-2 focus:ring-violet-500" />
                         </td>
                         <td class="py-2.5 px-2 text-center whitespace-nowrap">
                           <div class="inline-flex gap-1">
-                            <button type="button" onclick="adjustMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, -2)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold">-2</button>
-                            <button type="button" onclick="adjustMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, -1)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold">-1</button>
-                            <button type="button" onclick="adjustMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, 1)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold">+1</button>
-                            <button type="button" onclick="adjustMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, 2)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold">+2</button>
+                            <button ${portalPreview ? 'disabled' : ''} type="button" onclick="adjustMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, -2)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold">-2</button>
+                            <button ${portalPreview ? 'disabled' : ''} type="button" onclick="adjustMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, -1)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold">-1</button>
+                            <button ${portalPreview ? 'disabled' : ''} type="button" onclick="adjustMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, 1)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold">+1</button>
+                            <button ${portalPreview ? 'disabled' : ''} type="button" onclick="adjustMemberWeeklyScore(${teamLeaderWeek}, ${m.stt}, 2)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold">+2</button>
                           </div>
                         </td>
                         <td class="py-2.5 px-2">
-                          <input type="text" value="${escapeHtml(rec.note || '')}" onchange="updateMemberWeeklyNote(${teamLeaderWeek}, ${m.stt}, this.value)" placeholder="VD: Phát biểu tốt, trực nhật sạch..." class="w-full min-w-[160px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px]" />
+                          <input ${portalPreview ? 'disabled' : ''} type="text" id="team-week-note-${m.stt}" aria-label="Ghi chú về ${escapeHtml(m.name)}" value="${escapeHtml(rec.note || '')}" onchange="updateMemberWeeklyNote(${teamLeaderWeek}, ${m.stt}, this.value)" placeholder="VD: Phát biểu tốt, trực nhật sạch..." class="w-full min-w-[160px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px]" />
                         </td>
                       </tr>`;
                   }).join('')}
@@ -3357,10 +3876,12 @@
     }
 
     function renderStudentHomeView() {
-      const s = getStudent(session.stt);
+      const s = findPortalStudent((portalPreview || session).stt);
+      if (!s) return '<p>Chưa có hồ sơ học sinh.</p>';
       const myWeekRec = getTeamWeeklyRecord(appState.currentWeek, s.stt);
       return `
         <div class="space-y-4">
+          ${renderWeekPlanShortcut()}
           <div class="glass-card rounded-3xl p-5 bg-gradient-to-r from-violet-50 to-sky-50 border-2 border-violet-200 flex flex-wrap justify-between items-center gap-3">
             <div class="flex items-center gap-3">
               <span class="text-4xl">${getStudentAvatar(s.stt)}</span>
@@ -3393,30 +3914,225 @@
           <div class="glass-card rounded-3xl p-5 space-y-3">
             <h3 class="text-sm font-extrabold">🌡️ Hôm nay em cảm thấy thế nào?</h3>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              ${MOOD_OPTIONS.map(m=>`<button onclick="getStudent(${s.stt}).latestMood={...MOOD_OPTIONS.find(x=>x.id==='${m.id}')}; saveStore('Đã check-in cảm xúc: ${m.emoji} ${m.label}'); renderApp()" class="p-3 rounded-2xl border-2 text-center ${s.latestMood?.id===m.id?'border-violet-600 bg-violet-50':'border-slate-200 bg-white'}"><div class="text-2xl">${m.emoji}</div><div class="text-[11px] font-bold mt-1">${m.label}</div></button>`).join('')}
+              ${MOOD_OPTIONS.map(m=>`<button ${portalPreview ? 'disabled' : ''} onclick="getStudent(${s.stt}).latestMood={...MOOD_OPTIONS.find(x=>x.id==='${m.id}')}; saveStore('Đã check-in cảm xúc: ${m.emoji} ${m.label}'); renderApp()" class="p-3 rounded-2xl border-2 text-center ${s.latestMood?.id===m.id?'border-violet-600 bg-violet-50':'border-slate-200 bg-white'}"><div class="text-2xl">${m.emoji}</div><div class="text-[11px] font-bold mt-1">${m.label}</div></button>`).join('')}
             </div>
           </div>
           ${renderPublishedStudentGradesCard(s, 'Bảng điểm của em theo từng đợt')}
         </div>`;
     }
     function renderStudentConfessView() {
+      const viewer = portalPreview || session;
+      const student = viewer?.role === 'student' ? findPortalStudent(viewer.stt) : null;
+      if (!student) return '';
+      const letters = appState.confessions.filter(letter => Number(letter.stt) === Number(student.stt));
       return `
-        <div class="glass-card rounded-3xl p-5 space-y-3">
-          <h2 class="text-base font-extrabold">💌 Gửi tâm sự "Điều em muốn nói" tới GVCN</h2>
-          <input id="cf-t" type="text" placeholder="Tiêu đề..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
-          <textarea id="cf-c" rows="4" placeholder="Em hãy viết điều muốn chia sẻ..." class="w-full p-3 rounded-xl border border-slate-200 text-xs"></textarea>
-          <button onclick="const t=document.getElementById('cf-t').value.trim(), c=document.getElementById('cf-c').value.trim(); if(t&&c){appState.confessions.unshift({stt:session.stt,isAnonymous:true,title:t,content:c,date:TODAY_LABEL}); saveStore('Đã gửi tới GVCN!'); renderApp();}" class="px-5 py-2 rounded-xl bg-violet-600 text-white text-xs font-extrabold">Gửi tới Cô 💌</button>
+        <div class="space-y-4">
+          <form class="glass-card rounded-3xl p-5 space-y-3" onsubmit="sendStudentConfession(event)">
+            <h2 class="text-base font-extrabold">💌 Gửi tâm sự "Điều em muốn nói" tới GVCN</h2>
+            <p class="text-xs text-slate-600">${portalPreview ? 'GVCN đang xem thử thẻ học sinh.' : 'Thư hiển thị ẩn danh trong hòm thư GVCN. Em xem lời cô trả lời ở mục Thư em đã gửi.'}</p>
+            <label for="cf-t" class="block text-xs font-bold">Tiêu đề</label>
+            <input ${portalPreview ? 'disabled' : ''} id="cf-t" type="text" required maxlength="160" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+            <label for="cf-c" class="block text-xs font-bold">Nội dung</label>
+            <textarea ${portalPreview ? 'disabled' : ''} id="cf-c" rows="4" required maxlength="3000" class="w-full p-3 rounded-xl border border-slate-200 text-xs"></textarea>
+            <button ${portalPreview ? 'disabled' : ''} type="submit" class="px-5 py-2 rounded-xl bg-violet-600 text-white text-xs font-extrabold">Gửi tới GVCN</button>
+          </form>
+          <section class="glass-card rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold">Thư em đã gửi (${letters.length})</h3>
+            ${letters.map(letter => `<article class="p-4 rounded-2xl bg-white border border-slate-200 text-xs space-y-2">
+              <div class="flex justify-between gap-2">
+                <h4 class="font-extrabold">${escapeHtml(letter.title)}</h4>
+                <span class="text-slate-500">${escapeHtml(letter.date)}</span>
+              </div>
+              <p class="whitespace-pre-wrap break-words text-slate-700">${escapeHtml(letter.content)}</p>
+              ${letter.reply ? renderConfessionReply(letter) : '<p class="font-bold text-violet-800">Đang chờ GVCN phản hồi.</p>'}
+            </article>`).join('') || '<p class="text-xs text-slate-500">Em chưa gửi thư nào.</p>'}
+          </section>
+          ${renderConfessionExamples('student')}
         </div>`;
     }
+    function formatMeetingDate(value) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+      return match ? `${match[3]}/${match[2]}/${match[1]}` : String(value || '');
+    }
+
+    function renderParentCommunication(manage = false) {
+      const meeting = appState.meetingInfo;
+      const announcements = appState.announcements;
+      const hasMeeting = Boolean(meeting.title || meeting.date || meeting.time || meeting.location || meeting.notes);
+      return `
+        <section class="glass-card rounded-3xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-extrabold text-slate-900">🤝 Họp phụ huynh</h2>
+            ${manage ? `<button type="button" onclick="openParentMeetingEditor()" class="px-3 py-1.5 rounded-xl bg-sky-700 text-white text-xs font-bold">${hasMeeting ? 'Chỉnh sửa lịch họp' : 'Thêm lịch họp'}</button>` : ''}
+          </div>
+          ${hasMeeting ? `<div class="rounded-2xl border border-sky-100 bg-sky-50 p-3 text-xs space-y-1">
+            <h3 class="font-extrabold">${escapeHtml(meeting.title || 'Thông tin buổi họp')}</h3>
+            ${meeting.date || meeting.time ? `<p><strong>Thời gian</strong> ${escapeHtml([formatMeetingDate(meeting.date), meeting.time].filter(Boolean).join(' · '))}</p>` : ''}
+            ${meeting.location ? `<p><strong>Địa điểm</strong> ${escapeHtml(meeting.location)}</p>` : ''}
+            ${meeting.notes ? `<p class="whitespace-pre-wrap">${escapeHtml(meeting.notes)}</p>` : ''}
+          </div>` : '<p class="text-xs text-slate-500">Chưa có lịch họp phụ huynh.</p>'}
+        </section>
+        <section class="glass-card rounded-3xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-extrabold text-slate-900">📢 Thông báo của GVCN</h2>
+            ${manage ? '<button type="button" onclick="openParentAnnouncementEditor()" class="px-3 py-1.5 rounded-xl bg-sky-700 text-white text-xs font-bold">+ Soạn thông báo</button>' : ''}
+          </div>
+          ${announcements.map((notice, index) => `<article class="rounded-2xl bg-white border border-slate-200 p-3 text-xs space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-extrabold">${escapeHtml(notice.title || 'Thông báo')}</h3>
+              ${notice.date ? `<span class="text-slate-500">${escapeHtml(formatMeetingDate(notice.date))}</span>` : ''}
+            </div>
+            <p class="whitespace-pre-wrap text-slate-700">${escapeHtml(notice.content ?? notice.message ?? '')}</p>
+            ${manage ? `<div class="flex gap-2">
+              <button type="button" onclick="openParentAnnouncementEditor(${index})" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 font-bold">Sửa</button>
+              <button type="button" onclick="deleteParentAnnouncement(${index})" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 font-bold">Xóa</button>
+            </div>` : ''}
+          </article>`).join('') || '<p class="text-xs text-slate-500">Chưa có thông báo.</p>'}
+        </section>`;
+    }
+
+    function renderParentsView() {
+      if (session?.role !== 'teacher' || portalPreview) return '';
+      const attended = appState.students.filter(student => student.meetingAttended).length;
+      return `<div class="space-y-4">
+        ${renderParentCommunication(true)}
+        <section class="glass-card rounded-3xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-extrabold">Điểm danh họp phụ huynh</h2>
+            <p id="parent-meeting-attendance-count" role="status" class="text-xs font-bold text-emerald-800">${attended}/${appState.students.length} phụ huynh đã dự</p>
+          </div>
+          ${appState.students.length ? `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[440px] overflow-auto">
+            ${appState.students.map(student => `<label class="flex gap-2 items-start p-2.5 border border-slate-200 rounded-xl bg-white text-xs">
+              <input type="checkbox" ${student.meetingAttended ? 'checked' : ''} onchange="updateParentMeetingAttendance(${Number(student.stt)}, this)">
+              <span><strong>#${Number(student.stt)} ${escapeHtml(student.name)}</strong>
+                ${student.parentName ? `<span class="block text-slate-600">${escapeHtml(student.parentName)}</span>` : ''}
+              </span>
+            </label>`).join('')}
+          </div>` : '<p class="text-xs text-slate-500">Chưa có danh sách học sinh.</p>'}
+        </section>
+      </div>`;
+    }
+
+    function updateParentMeetingAttendance(stt, input) {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const student = findPortalStudent(stt);
+      if (!student) return;
+      const previous = student.meetingAttended;
+      student.meetingAttended = input.checked;
+      if (!saveStore()) {
+        student.meetingAttended = previous;
+        input.checked = Boolean(previous);
+        return;
+      }
+      const count = appState.students.filter(item => item.meetingAttended).length;
+      document.getElementById('parent-meeting-attendance-count').textContent = `${count}/${appState.students.length} phụ huynh đã dự`;
+    }
+
+    function openParentMeetingEditor() {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const meeting = appState.meetingInfo;
+      document.getElementById('modal-root').innerHTML = `<div class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <form onsubmit="saveParentMeeting(event)" role="dialog" aria-modal="true" aria-labelledby="parent-meeting-editor-title" class="w-full max-w-lg max-h-[88vh] overflow-auto rounded-3xl bg-white p-5 shadow-2xl space-y-3">
+          <h3 id="parent-meeting-editor-title" class="font-extrabold">Thông tin họp phụ huynh</h3>
+          <label class="block text-xs font-bold">Tên buổi họp<input name="title" required maxlength="160" value="${escapeHtml(meeting.title)}" class="mt-1 w-full border rounded-xl p-2"></label>
+          <div class="grid sm:grid-cols-2 gap-2">
+            <label class="block text-xs font-bold">Ngày họp<input name="date" value="${escapeHtml(formatMeetingDate(meeting.date))}" placeholder="dd/mm/yyyy" class="mt-1 w-full border rounded-xl p-2"></label>
+            <label class="block text-xs font-bold">Giờ họp<input name="time" type="time" value="${escapeHtml(meeting.time)}" class="mt-1 w-full border rounded-xl p-2"></label>
+          </div>
+          <label class="block text-xs font-bold">Địa điểm<input name="location" maxlength="180" value="${escapeHtml(meeting.location)}" class="mt-1 w-full border rounded-xl p-2"></label>
+          <label class="block text-xs font-bold">Nội dung và lưu ý<textarea name="notes" rows="4" class="mt-1 w-full border rounded-xl p-2">${escapeHtml(meeting.notes)}</textarea></label>
+          <div class="flex gap-2">
+            <button type="submit" class="px-3 py-2 rounded-xl bg-sky-700 text-white text-xs font-bold">Lưu lịch họp</button>
+            <button type="button" onclick="closeModal()" class="px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold">Đóng</button>
+          </div>
+        </form></div>`;
+    }
+
+    function saveParentMeeting(event) {
+      event.preventDefault();
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const fields = new FormData(event.currentTarget);
+      const title = String(fields.get('title')).trim();
+      if (!title) return showToast('Cô nhập tên buổi họp trước khi lưu.', 'warning');
+      const date = String(fields.get('date')).trim();
+      if (date) {
+        const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(date);
+        const parsed = parts && new Date(Number(parts[3]), Number(parts[2]) - 1, Number(parts[1]));
+        if (!parts || parsed.getFullYear() !== Number(parts[3]) || parsed.getMonth() + 1 !== Number(parts[2]) || parsed.getDate() !== Number(parts[1])) {
+          return showToast('Cô nhập ngày họp hợp lệ theo dạng ngày/tháng/năm.', 'warning');
+        }
+      }
+      const previous = appState.meetingInfo;
+      appState.meetingInfo = { ...previous, title, date, time: String(fields.get('time')).trim(),
+        location: String(fields.get('location')).trim(), notes: String(fields.get('notes')).trim() };
+      if (!saveStore('Đã lưu lịch họp phụ huynh.')) {
+        appState.meetingInfo = previous;
+        return;
+      }
+      closeModal();
+      renderApp();
+    }
+
+    function openParentAnnouncementEditor(index = -1) {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const notice = index === -1 ? {} : appState.announcements[index];
+      if (!notice) return;
+      document.getElementById('modal-root').innerHTML = `<div class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <form onsubmit="saveParentAnnouncement(event, ${index})" role="dialog" aria-modal="true" aria-labelledby="parent-announcement-editor-title" class="w-full max-w-lg max-h-[88vh] overflow-auto rounded-3xl bg-white p-5 shadow-2xl space-y-3">
+          <h3 id="parent-announcement-editor-title" class="font-extrabold">${index === -1 ? 'Soạn thông báo' : 'Sửa thông báo'}</h3>
+          <label class="block text-xs font-bold">Tiêu đề<input name="title" required maxlength="160" value="${escapeHtml(notice.title)}" class="mt-1 w-full border rounded-xl p-2"></label>
+          <label class="block text-xs font-bold">Nội dung<textarea name="content" rows="5" required class="mt-1 w-full border rounded-xl p-2">${escapeHtml(notice.content ?? notice.message)}</textarea></label>
+          <div class="flex gap-2">
+            <button type="submit" class="px-3 py-2 rounded-xl bg-sky-700 text-white text-xs font-bold">${index === -1 ? 'Đăng thông báo' : 'Lưu thay đổi'}</button>
+            <button type="button" onclick="closeModal()" class="px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold">Đóng</button>
+          </div>
+        </form></div>`;
+    }
+
+    function saveParentAnnouncement(event, index) {
+      event.preventDefault();
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const previous = appState.announcements;
+      if (index !== -1 && !previous[index]) return;
+      const fields = new FormData(event.currentTarget);
+      const title = String(fields.get('title')).trim();
+      const content = String(fields.get('content')).trim();
+      if (!title || !content) return showToast('Cô nhập đủ tiêu đề và nội dung thông báo.', 'warning');
+      const next = [...previous];
+      if (index === -1) next.unshift({ id: 'ann_' + crypto.randomUUID(), title, content, date: TODAY_LABEL });
+      else next[index] = { ...next[index], title, content };
+      appState.announcements = next;
+      if (!saveStore(index === -1 ? 'Đã đăng thông báo.' : 'Đã cập nhật thông báo.')) {
+        appState.announcements = previous;
+        return;
+      }
+      closeModal();
+      renderApp();
+    }
+
+    function deleteParentAnnouncement(index) {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const previous = appState.announcements;
+      if (!previous[index] || !confirm('Xóa thông báo này khỏi Sổ liên lạc?')) return;
+      appState.announcements = previous.filter((_, position) => position !== index);
+      if (!saveStore('Đã xóa thông báo.')) {
+        appState.announcements = previous;
+        return;
+      }
+      renderApp();
+    }
+
     function renderParentHomeView() {
-      const s = getStudent(session.stt);
+      const s = findPortalStudent((portalPreview || session).stt);
       if (!s) return '<div class="glass-card rounded-3xl p-6 text-center text-xs text-slate-500">Chưa có hồ sơ học sinh.</div>';
       return `
         <div class="space-y-4">
+          ${renderWeekPlanShortcut()}
           <div class="glass-card rounded-3xl p-5 bg-gradient-to-r from-sky-50 to-rose-50 border-2 border-sky-200 flex flex-wrap justify-between items-center gap-3">
             <div><div class="text-[11px] font-extrabold text-sky-700 uppercase">Sổ Liên lạc Điện tử Online • Lớp ${escapeHtml(appState.className)}</div><h2 class="text-xl font-extrabold">Học sinh: #${s.stt} ${escapeHtml(s.name)}</h2><p class="text-xs text-slate-600 mt-0.5">Phụ huynh: <strong>${escapeHtml(s.parentName || 'Chưa cập nhật')}</strong> • SĐT: ${escapeHtml(s.phone || '—')}</p></div>
             <div class="flex gap-2 text-center"><div class="px-3.5 py-2 rounded-2xl bg-white border border-sky-200"><div class="text-[10px] text-slate-500 font-bold">ĐTB ${escapeHtml(appState.semester)}</div><div class="text-xl font-extrabold text-sky-700">${s.avgScore}</div></div><div class="px-3.5 py-2 rounded-2xl bg-white border border-rose-200"><div class="text-[10px] text-slate-500 font-bold">Buổi nghỉ</div><div class="text-xl font-extrabold text-rose-600">${s.absences.totalP}P / ${s.absences.totalK}K</div></div></div>
           </div>
+          ${renderParentCommunication()}
           ${renderPublishedStudentGradesCard(s, 'Kết quả học tập của con theo từng đợt')}
         </div>`;
     }
@@ -3424,57 +4140,198 @@
       return `
         <div class="glass-card rounded-3xl p-5 space-y-3">
           <h2 class="text-base font-extrabold">📝 Gửi Đơn xin nghỉ phép &amp; Nhắn GVCN ${escapeHtml(appState.teacherName)}</h2>
-          <input id="pl-d" type="date" value="${TODAY_ISO}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
-          <textarea id="pl-r" rows="3" placeholder="Nhập lý do xin nghỉ phép cho con..." class="w-full p-3 rounded-xl border border-slate-200 text-xs"></textarea>
-          <button onclick="const r=document.getElementById('pl-r').value.trim(); if(r){appState.leaveRequests.unshift({stt:session.stt,date:document.getElementById('pl-d').value,reason:r,status:'pending'}); saveStore('Đã gửi đơn xin phép tới GVCN '+appState.teacherName+'!'); document.getElementById('pl-r').value='';}" class="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Gửi đơn tới GVCN</button>
+          <input ${portalPreview ? 'disabled' : ''} id="pl-d" type="date" value="${TODAY_ISO}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          <textarea ${portalPreview ? 'disabled' : ''} id="pl-r" rows="3" placeholder="Nhập lý do xin nghỉ phép cho con..." class="w-full p-3 rounded-xl border border-slate-200 text-xs"></textarea>
+          <button ${portalPreview ? 'disabled' : ''} onclick="const r=document.getElementById('pl-r').value.trim(); if(r){appState.leaveRequests.unshift({stt:session.stt,date:document.getElementById('pl-d').value,reason:r,status:'pending'}); saveStore('Đã gửi đơn xin phép tới GVCN '+appState.teacherName+'!'); document.getElementById('pl-r').value='';}" class="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Gửi đơn tới GVCN</button>
         </div>`;
     }
 
     // =========================================================================
     // 9. MODALS QUẢN TRỊ ONLINE (TÀI KHOẢN ONLINE, LỚP & NĂM HỌC, PHÔNG NỀN, HƯỚNG DẪN, CÀI ĐẶT)
     // =========================================================================
-    function openOnlineAccountsModal() {
-      const base = location.origin + '/';
-      document.getElementById('modal-root').innerHTML = `
-        <div class="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
-          <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-3 max-h-[86vh] overflow-y-auto animate-fade-in">
-            <div class="flex justify-between items-center">
-              <h3 class="font-extrabold text-slate-900 text-base">🔑 Quản lý Tài khoản Online (${appState.accounts.length} Gia đình • Lớp ${escapeHtml(appState.className)})</h3>
-              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-extrabold">✕</button>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
-                <div class="font-extrabold text-sky-900 mb-1">Link Phụ huynh:</div>
-                <div class="flex gap-1"><input readonly value="${escapeHtml(base + '?role=parent')}" class="flex-1 px-2 py-1 rounded-lg bg-white border border-sky-200 text-[11px]" /><button onclick="copyTextFallback('${escapeHtml(base + '?role=parent')}','Đã chép link Phụ huynh!')" class="px-2 py-1 rounded-lg bg-sky-600 text-white font-bold">Chép</button></div>
+    function findPortalStudent(stt) {
+      return appState.students.find(student => Number(student.stt) === Number(stt));
+    }
+
+    function openPortalPreview(role, stt, keepTab = false) {
+      if (session?.role !== 'teacher' || !['student', 'parent'].includes(role)) return;
+      const student = findPortalStudent(stt);
+      if (!student) return showToast('Không tìm thấy hồ sơ học sinh.', 'warning');
+      closeModal();
+      const returnTab = portalPreview?.returnTab || currentTab;
+      portalPreview = { role, stt: Number(student.stt), returnTab };
+      if (!keepTab) {
+        currentTab = role === 'student' ? 'student-home' : 'parent-home';
+        selectedPlanWeek = appState.currentWeek;
+        teamLeaderWeek = appState.currentWeek;
+      }
+      renderApp();
+    }
+
+    function closePortalPreview(returnToList = false) {
+      if (session?.role !== 'teacher' || !portalPreview) return;
+      currentTab = returnToList ? 'portal-manager' : portalPreview.returnTab;
+      portalPreview = null;
+      closeModal();
+      renderApp();
+    }
+
+    function stepPortalPreview(delta) {
+      if (session?.role !== 'teacher' || !portalPreview || !appState.students.length) return;
+      const students = appState.students;
+      const current = students.findIndex(s => Number(s.stt) === portalPreview.stt);
+      if (current < 0) return closePortalPreview();
+      const next = students[(current + delta + students.length) % students.length];
+      openPortalPreview(portalPreview.role, next.stt, true);
+    }
+
+    function renderPortalPreviewBar() {
+      const bar = document.getElementById('portal-preview-bar');
+      bar.hidden = !portalPreview;
+      if (!portalPreview) {
+        bar.replaceChildren();
+        return;
+      }
+      const studentView = portalPreview.role === 'student';
+      const button = 'px-3 py-1.5 rounded-xl bg-white/20 text-white hover:bg-white/30 text-xs font-bold';
+      bar.innerHTML = `
+        <section class="rounded-3xl p-4 bg-gradient-to-r from-indigo-700 to-sky-700 text-white flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <strong class="text-sm">Đang xem thẻ ${studentView ? 'Học sinh' : 'Phụ huynh'}</strong>
+            <p class="text-xs">GVCN đang xem thử · Chỉ xem</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" class="${button}" onclick="stepPortalPreview(-1)" aria-label="Học sinh trước">‹</button>
+            <select class="max-w-[220px] px-2 py-1.5 rounded-xl bg-white text-slate-900 text-xs font-bold" aria-label="Chọn học sinh"
+              onchange="openPortalPreview(portalPreview.role, this.value, true)">
+              ${appState.students.map(s => `<option value="${Number(s.stt)}" ${Number(s.stt) === portalPreview.stt ? 'selected' : ''}>#${Number(s.stt)} ${escapeHtml(s.name)}${s.isTeamLeader ? ' · Tổ trưởng' : ''}</option>`).join('')}
+            </select>
+            <button type="button" class="${button}" onclick="stepPortalPreview(1)" aria-label="Học sinh tiếp theo">›</button>
+            <button type="button" class="${button}" onclick="openPortalPreview('${studentView ? 'parent' : 'student'}', portalPreview.stt)">Sang thẻ ${studentView ? 'Phụ huynh' : 'Học sinh'}</button>
+            <button type="button" class="${button}" onclick="closePortalPreview(true)">Danh sách quản lý</button>
+            <button type="button" class="px-3 py-1.5 rounded-xl bg-white text-slate-900 text-xs font-bold" onclick="closePortalPreview()">← Về GVCN</button>
+          </div>
+        </section>`;
+    }
+
+    function normalizePortalSearch(value) {
+      return String(value ?? '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
+    }
+
+    function updatePortalSearch(value) {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      portalSearch = value;
+      document.getElementById('portal-students').innerHTML = renderPortalStudents();
+    }
+
+    function renderPortalStudents() {
+      const query = normalizePortalSearch(portalSearch);
+      const students = appState.students.filter(s =>
+        (portalGroup === 'all' || (portalGroup === 'leaders' ? s.isTeamLeader : String(s.group) === portalGroup)) &&
+        (!query || String(s.stt) === query || normalizePortalSearch(s.name).includes(query) || normalizePortalSearch(s.parentName).includes(query)));
+      return students.map(s => {
+        const stt = Number(s.stt);
+        const rec = getTeamWeeklyRecord(appState.currentWeek, stt);
+        return `
+          <article class="p-3.5 rounded-2xl border ${s.isTeamLeader ? 'border-amber-300' : 'border-slate-200'} bg-white space-y-2 text-xs">
+            <div class="flex gap-2.5">
+              <span class="text-2xl" aria-hidden="true">${getStudentAvatar(stt)}</span>
+              <div class="min-w-0">
+                <div class="font-extrabold text-slate-900">#${stt} ${escapeHtml(s.name)}</div>
+                <div class="text-slate-500">PH: ${escapeHtml(s.parentName || 'Chưa cập nhật')}</div>
+                <div class="text-slate-600">Tổ ${escapeHtml(s.group)}${s.isTeamLeader ? ' · ⭐ Tổ trưởng' : ''}
+                  ${rec.score === '' || rec.score == null ? '' : ' · Điểm tuần ' + escapeHtml(appState.currentWeek) + ': ' + escapeHtml(rec.score)}
+                </div>
               </div>
-              <div class="p-2.5 rounded-xl bg-violet-50 border border-violet-200">
-                <div class="font-extrabold text-violet-900 mb-1">Link Học sinh:</div>
-                <div class="flex gap-1"><input readonly value="${escapeHtml(base + '?role=student')}" class="flex-1 px-2 py-1 rounded-lg bg-white border border-violet-200 text-[11px]" /><button onclick="copyTextFallback('${escapeHtml(base + '?role=student')}','Đã chép link Học sinh!')" class="px-2 py-1 rounded-lg bg-violet-600 text-white font-bold">Chép</button></div>
-              </div>
             </div>
-            <div class="space-y-1.5 text-xs">
-              ${appState.accounts.map(a => `
-                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                  <strong class="text-slate-900">#${a.stt} ${escapeHtml(a.name)}</strong>
-                  <div class="flex items-center gap-2">
-                    <span>PH: <code class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">${escapeHtml(a.parentCode)}</code></span>
-                    <span>HS: <code class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 font-bold">${escapeHtml(a.studentCode)}</code></span>
-                    <button onclick="regenerateCode(${a.stt})" class="px-2 py-1 rounded-lg bg-white border border-slate-300 hover:bg-sky-50 text-sky-800 font-bold text-[11px]">Đổi mã</button>
-                  </div>
-                </div>`).join('')}
+            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+              <button type="button" onclick="openPortalPreview('student', ${stt})" class="px-2.5 py-1.5 rounded-xl bg-violet-700 text-white font-bold">Xem thẻ HS</button>
+              <button type="button" onclick="openPortalPreview('parent', ${stt})" class="px-2.5 py-1.5 rounded-xl bg-sky-700 text-white font-bold">Xem thẻ PH</button>
+              <button type="button" onclick="openOnlineAccountsModal(${stt})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-800 font-bold">Mã truy cập</button>
+            </div>
+          </article>`;
+      }).join('') || '<p class="col-span-full p-6 text-center text-xs text-slate-600">Không tìm thấy học sinh phù hợp.</p>';
+    }
+
+    function renderPortalManager() {
+      if (session?.role !== 'teacher' || portalPreview) return '';
+      const students = appState.students;
+      const filters = [['all', `Tất cả (${students.length})`],
+        ['leaders', `Tổ trưởng (${students.filter(s => s.isTeamLeader).length})`]];
+      const groups = [...new Set(students.map(s => Number(s.group)).filter(n => Number.isSafeInteger(n) && n > 0))].sort((a,b) => a-b);
+      for (const group of groups) filters.push([String(group), 'Tổ ' + group]);
+      return `
+        <section class="glass-card rounded-3xl p-5 space-y-4">
+          <h2 class="text-base font-extrabold text-slate-900">🖥️ Quản lý thẻ Học sinh và Phụ huynh</h2>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <input type="search" aria-label="Tìm học sinh hoặc phụ huynh" value="${escapeHtml(portalSearch)}"
+              oninput="updatePortalSearch(this.value)" placeholder="Tìm STT, tên học sinh hoặc phụ huynh…" class="w-full sm:w-72 px-3 py-2 rounded-xl border border-slate-300 text-xs">
+            <div class="flex flex-wrap gap-1.5">
+              ${filters.map(([value, label]) => `<button type="button" onclick="portalGroup='${value}'; renderApp()" aria-pressed="${portalGroup === value}"
+                class="px-2.5 py-1.5 rounded-full border text-xs font-bold ${portalGroup === value ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-200'}">${label}</button>`).join('')}
             </div>
           </div>
+          <div id="portal-students" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${renderPortalStudents()}</div>
+        </section>`;
+    }
+
+    function openOnlineAccountsModal(stt) {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      const student = findPortalStudent(stt);
+      if (!student) return showToast('Không tìm thấy hồ sơ học sinh.', 'warning');
+      const account = appState.accounts.find(a => Number(a.stt) === Number(stt));
+      const linkFor = role => {
+        const url = new URL(location.href);
+        if (!['http:', 'https:'].includes(url.protocol)) return '';
+        url.searchParams.set('role', role);
+        url.hash = '';
+        return url.href;
+      };
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <section role="dialog" aria-modal="true" aria-labelledby="portal-account-title" class="w-full max-w-lg max-h-[86vh] overflow-auto rounded-3xl bg-white p-5 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="portal-account-title" class="font-extrabold text-slate-900">Mã truy cập · #${Number(stt)} ${escapeHtml(student.name)}</h3>
+              <button type="button" onclick="closeModal()" class="text-xs font-bold">Đóng</button>
+            </div>
+            ${[['student', 'Học sinh', 'studentCode'], ['parent', 'Phụ huynh', 'parentCode']].map(([role, label, key]) => `
+              <div class="rounded-2xl border border-slate-200 p-3 text-xs space-y-2">
+                <div class="font-bold">${label} · <code>${escapeHtml(account?.[key] || 'Chưa có mã')}</code></div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" ${account?.[key] ? '' : 'disabled'} data-copy-account="${escapeHtml(account?.[key] || '')}" onclick="copyTextFallback(this.dataset.copyAccount, 'Đã sao chép mã.')"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 font-bold disabled:opacity-50">Sao chép mã</button>
+                  <button type="button" onclick="regenerateCode(${Number(stt)}, '${role}')" class="px-2.5 py-1.5 rounded-lg bg-sky-700 text-white font-bold">${account?.[key] ? 'Đổi mã' : 'Cấp mã'}</button>
+                  ${linkFor(role) ? `<button type="button" data-copy-link="${escapeHtml(linkFor(role))}" onclick="copyTextFallback(this.dataset.copyLink, 'Đã sao chép liên kết.')"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 font-bold">Sao chép liên kết</button>` : ''}
+                </div>
+              </div>`).join('')}
+            <p class="text-xs text-slate-600">Mã được lưu trong trình duyệt đang mở. Việc đổi mã ở đây áp dụng cho lần đăng nhập tiếp theo trên trình duyệt này.</p>
+          </section>
         </div>`;
     }
-    function regenerateCode(stt) {
-      const acc = appState.accounts.find(a => a.stt === stt);
-      if (!acc) return;
-      acc.studentCode = 'HS' + Math.floor(1000 + Math.random() * 9000);
-      saveStore(`Đã cấp mã mới cho #${stt} ${acc.name}: ${acc.studentCode}`);
-      openOnlineAccountsModal();
+
+    function regenerateCode(stt, role) {
+      if (session?.role !== 'teacher' || portalPreview || !['student', 'parent'].includes(role)) return;
+      const student = findPortalStudent(stt);
+      if (!student) return;
+      const key = role === 'student' ? 'studentCode' : 'parentCode';
+      const label = role === 'student' ? 'Học sinh' : 'Phụ huynh';
+      const previous = appState.accounts.find(a => Number(a.stt) === Number(stt));
+      if (previous?.[key] && !confirm('Đổi mã thẻ ' + label + ' của học sinh này?')) return;
+      const code = (role === 'student' ? 'HS' : 'PH') +
+        Array.from(crypto.getRandomValues(new Uint8Array(6)), n => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const accounts = appState.accounts;
+      const account = { ...previous, stt: Number(stt), name: student.name, [key]: code };
+      appState.accounts = previous ? accounts.map(item => item === previous ? account : item) : [...accounts, account];
+      if (!saveStore('Đã lưu mã truy cập thẻ ' + label + '.')) {
+        appState.accounts = accounts;
+        return;
+      }
+      openOnlineAccountsModal(stt);
     }
 
     function openThemeModal() {
+      if (session?.role !== 'teacher' || portalPreview) return;
       document.getElementById('modal-root').innerHTML = `
         <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
           <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto animate-fade-in">
@@ -3515,6 +4372,10 @@
     }
 
     function openClassYearModal() {
+      if (session?.role !== 'teacher' || portalPreview) return;
+      syncClassWeek();
+      const calendar = appState.weekCalendar;
+      const automatic = calendar?.mode === 'auto';
       document.getElementById('modal-root').innerHTML = `
         <div class="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
           <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto animate-fade-in">
@@ -3549,10 +4410,22 @@
                     ${['Học kỳ I', 'Học kỳ II', 'Cả năm'].map(sem => `<option ${appState.semester === sem ? 'selected' : ''}>${sem}</option>`).join('')}
                   </select>
                 </label>
-                <label class="block font-bold text-slate-700">Tuần hiện tại:
-                  <input id="ed-week" type="number" min="1" max="35" value="${appState.currentWeek}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white font-extrabold text-center" />
+                <label class="block font-bold text-slate-700">Số tuần:
+                  <input id="ed-week" type="number" min="1" max="35" value="${automatic ? Number(calendar.week) : appState.currentWeek}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white font-extrabold text-center" />
                 </label>
               </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="block font-bold text-slate-700">Cách tính tuần
+                  <select id="ed-week-mode" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="auto" ${automatic ? 'selected' : ''}>Tự động theo lịch</option>
+                    <option value="manual" ${automatic ? '' : 'selected'}>Chọn tuần thủ công</option>
+                  </select>
+                </label>
+                <label class="block font-bold text-slate-700">Ngày bắt đầu của số tuần đã nhập
+                  <input id="ed-week-date" type="date" value="${escapeHtml(calendar?.date || '')}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                </label>
+              </div>
+              <p class="text-slate-600">Đang hiển thị tuần ${appState.currentWeek}. Ở chế độ tự động, số tuần tăng sau mỗi 7 ngày tính từ ngày bắt đầu. Nếu lịch học thay đổi, cô có thể chỉnh ngày mốc hoặc chọn tuần thủ công.</p>
               <button onclick="saveCurrentClassInfo()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold">💾 Lưu thông tin lớp hiện tại</button>
             </div>
 
@@ -3598,25 +4471,34 @@
     }
 
     function saveCurrentClassInfo() {
+      if (session?.role !== 'teacher' || portalPreview) return;
       const schoolName = (document.getElementById('ed-school')?.value || '').trim();
       const teacherName = (document.getElementById('ed-teacher')?.value || '').trim();
       const className = (document.getElementById('ed-class')?.value || '').trim();
       const schoolYear = (document.getElementById('ed-year')?.value || '').trim();
       const semester = document.getElementById('ed-sem')?.value || 'Học kỳ I';
-      const currentWeek = Math.max(1, Math.min(35, Number(document.getElementById('ed-week')?.value) || 1));
+      const week = Number(document.getElementById('ed-week')?.value);
+      const mode = document.getElementById('ed-week-mode')?.value === 'auto' ? 'auto' : 'manual';
+      const date = document.getElementById('ed-week-date')?.value || '';
+      if (!isTeamScoringWeek(week)) return showToast('Cô nhập số tuần từ 1 đến 35.', 'warning');
+      if (mode === 'auto' && !Number.isFinite(parseSchoolCalendarDay(date))) {
+        return showToast('Cô chọn ngày bắt đầu của tuần làm mốc.', 'warning');
+      }
       if (!schoolName || !teacherName || !className || !schoolYear) {
         return showToast('Vui lòng nhập đầy đủ Tên trường, GVCN, Tên lớp và Năm học.', 'warning');
       }
-      appState.schoolName = schoolName;
-      appState.teacherName = teacherName;
-      appState.className = className;
-      appState.schoolYear = schoolYear;
-      appState.semester = semester;
-      appState.currentWeek = currentWeek;
-      selectedPlanWeek = currentWeek;
-      selectedConductWeek = currentWeek;
-      teamLeaderWeek = currentWeek;
-      saveStore(`Đã cập nhật thông tin Lớp ${className} (${schoolYear})!`);
+      const previous = { ...appState };
+      Object.assign(appState, { schoolName, teacherName, className, schoolYear, semester, currentWeek: week,
+        weekCalendar: { mode, date, week } });
+      appState.currentWeek = getClassWeekForDate(appState);
+      if (!saveStore(`Đã cập nhật thông tin Lớp ${className} (${schoolYear})!`)) {
+        Object.assign(appState, previous);
+        if (!Object.hasOwn(previous, 'weekCalendar')) delete appState.weekCalendar;
+        return;
+      }
+      selectedPlanWeek = appState.currentWeek;
+      selectedConductWeek = appState.currentWeek;
+      teamLeaderWeek = appState.currentWeek;
       closeModal();
       renderApp();
     }
@@ -3714,6 +4596,7 @@
     }
 
     function openSettingsModal() {
+      if (session?.role !== 'teacher' || portalPreview) return;
       document.getElementById('modal-root').innerHTML = `
         <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
           <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-3 animate-fade-in">
@@ -3762,6 +4645,18 @@
       };
       reader.readAsText(file, 'utf-8');
     }
+
+    window.addEventListener('storage', event => {
+      if (event.key === STORAGE_KEY && event.newValue) syncStoredConfessions();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !session) return;
+      const week = getClassWeekForDate(appState);
+      const label = document.getElementById('banner-week-label');
+      if (!label || week === appState.currentWeek) return;
+      label.textContent = `Tuần hiện tại ${week} · Đang xem tuần ${getDisplayedSectionWeek()}`;
+    });
 
     // Khởi chạy ở chế độ Online (tải dữ liệu Supabase trước khi mở màn hình Đăng nhập)
     (async () => {
