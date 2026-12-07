@@ -294,6 +294,47 @@
     .wp-plan { border: 1px solid #d6dfeb; border-radius: 1rem; background: #fff; padding: 1.15rem; display: grid; gap: 0.75rem; }
     .wp-section { padding-top: 0.65rem; border-top: 1px solid #e2e8f0; }
     .wp-draft { padding: 0.55rem 0.8rem; border-radius: 0.75rem; background: #fef3c7; color: #78350f; font-size: 0.78rem; font-weight: 700; }
+    .initiative { --ink:#172946; --muted:#50617a; --line:#deE6f0; --accent:#304c9e; color:var(--ink); display:grid; gap:16px; font-size:14px; }
+    .initiative h2 { font-size:clamp(22px,3vw,34px); font-weight:850; line-height:1.15; letter-spacing:-.03em; }
+    .initiative h3 { font-size:17px; font-weight:800; line-height:1.3; }
+    .initiative h4 { font-size:14px; font-weight:800; }
+    .initiative p { line-height:1.55; overflow-wrap:anywhere; }
+    .init-hero { padding:clamp(18px,3vw,32px); border-radius:24px; background:linear-gradient(115deg,#203972,#393477); color:white; display:grid; gap:12px; }
+    .init-hero p { color:#e9edff; }
+    .init-hero button { justify-self:start; color:#fff; background:#ffffff18; border-color:#ffffff66; }
+    .init-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+    .init-panel { display:grid; gap:12px; padding:clamp(14px,2vw,22px); border:1px solid var(--line); background:#fffffff5; border-radius:20px; min-width:0; }
+    .init-tile { min-height:154px; height:100%; text-align:left; border-top:4px solid var(--tile); grid-template-rows:auto 1fr auto; transition:box-shadow .18s ease, border-color .18s ease; }
+    .init-tile:hover { border-color:var(--tile); box-shadow:0 4px 16px #263a6a1f; }
+    .init-tile:focus-visible { outline:3px solid var(--tile); outline-offset:3px; }
+    .init-card-title { font-size:16px; font-weight:850; line-height:1.35; }
+    .init-card-summary { display:block; line-height:1.5; color:var(--muted); font-size:13px; }
+    .init-card-footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; }
+    .init-card-action { font-size:13px; font-weight:800; color:#2d4481; }
+    #init-effort, #init-replies { scroll-margin-top:110px; }
+    .init-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .init-between { justify-content:space-between; }
+    .init-muted { color:var(--muted); font-size:13px; }
+    .init-body { white-space:pre-wrap; }
+    .init-button { padding:8px 12px; border-radius:10px; background:#f3f6fc; border:1px solid #dbe3f1; color:#253f83; font-weight:750; line-height:1.35; font-size:13px; }
+    .init-button:hover { filter:brightness(.95); }
+    .init-button:focus-visible { outline:3px solid #7c9bfb; outline-offset:2px; }
+    .init-primary { background:#304c9e; color:white; border-color:#304c9e; }
+    .init-button:disabled { opacity:.55; cursor:default; }
+    .init-status { display:inline-block; color:#234353; background:#edf7fa; border-radius:8px; padding:4px 8px; font-size:12px; font-weight:750; }
+    .init-form { display:grid; gap:12px; }
+    .init-form label, .init-filter { display:grid; gap:5px; font-weight:750; font-size:13px; }
+    .initiative :is(input:not([type=checkbox]),select,textarea) { width:100%; min-width:0; padding:8px 10px; color:var(--ink); background:#fff; border:1px solid #bacbe1; border-radius:9px; font:inherit; font-weight:500; }
+    .initiative textarea { resize:vertical; }
+    .init-item { background:#f7f9fe; border:1px solid var(--line); border-radius:12px; padding:12px; display:grid; gap:8px; min-width:0; }
+    .init-list { padding-left:22px; list-style:revert; line-height:1.6; overflow-wrap:anywhere; }
+    .initiative details > summary { cursor:pointer; font-weight:800; }
+    .initiative details[open] > summary { margin-bottom:10px; }
+    .init-note { border-left:3px solid #748ede; padding-left:10px; }
+    .init-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:8px; }
+    .init-metric strong { display:block; font-size:21px; }
+    @media (max-width:640px) { .init-grid { grid-template-columns:1fr; } .init-tile { min-height:0; } }
+    #init-private, #init-suggestions, #init-spotlights, #init-handbook { scroll-margin-top: 110px; }
   </style>
 </head>
 <body class="flex flex-col overflow-x-hidden theme-jacaranda">
@@ -754,13 +795,6 @@
       return cls;
     }
 
-    // KẾT NỐI SUPABASE ONLINE
-    const SUPABASE_URL = 'https://npaqcvomvqlfyaenznik.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_vdbaSXAV3J5OBt4L_CtT5A_ALH9v9CS';
-    const sbClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
-    const SB_TABLE = 'educonnect_rooms';
-    const SB_ROOM_ID = '8a3_chilang_main';
-
     let rootStore = createCleanRootStore();
     let appState = rootStore.classes[0];
 
@@ -826,68 +860,354 @@
       teamLeaderWeek = appState.currentWeek || 1;
     }
 
-    async function syncToSupabase() {
-      if (!sbClient) return;
+    // =========================================================================
+    // KẾT NỐI CƠ SỞ DỮ LIỆU ONLINE SUPABASE (ĐỒNG BỘ ĐA THIẾT BỊ REALTIME)
+    // =========================================================================
+    const SUPABASE_URL = 'https://npaqcvomvqlfyaenznik.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_vdbaSXAV3J5OBt4L_CtT5A_ALH9v9CS';
+    const sbClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    let isSyncingFromCloud = false;
+
+    function loadStore() {
       try {
-        const { error } = await sbClient
-          .from(SB_TABLE)
-          .upsert({ room_id: SB_ROOM_ID, payload: rootStore, updated_at: new Date().toISOString() });
-        if (error) {
-          console.error('Lỗi đồng bộ Supabase:', error.message);
-          showToast('Lưu tạm trên máy (lỗi đồng bộ Supabase: ' + error.message + ')', 'warning');
-        }
-      } catch (e) {
-        console.error('Lỗi mạng Supabase:', e);
-      }
-    }
-
-    async function loadStore() {
-      let loadedFromCloud = false;
-      if (sbClient) {
-        try {
-          const { data, error } = await sbClient
-            .from(SB_TABLE)
-            .select('payload')
-            .eq('room_id', SB_ROOM_ID)
-            .maybeSingle();
-
-          if (!error && data && data.payload && Array.isArray(data.payload.classes) && data.payload.classes.length) {
-            rootStore = { ...createCleanRootStore(), ...data.payload };
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.classes) && parsed.classes.length) {
+            rootStore = { ...createCleanRootStore(), ...parsed };
             rootStore.classes = rootStore.classes.map(ensureClassShape);
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore)); } catch (e) {}
-            loadedFromCloud = true;
           }
-        } catch (e) {
-          console.warn('Không tải được từ Supabase, dùng bộ nhớ đệm:', e);
         }
-      }
-
-      if (!loadedFromCloud) {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.classes) && parsed.classes.length) {
-              rootStore = { ...createCleanRootStore(), ...parsed };
-              rootStore.classes = rootStore.classes.map(ensureClassShape);
-            }
-          }
-        } catch (e) {}
-      }
+      } catch (e) {}
       syncActiveClassRef();
     }
 
-    function saveStore(msg) {
+    async function loadStoreFromSupabase(silent = false) {
+      if (!sbClient) return;
+      try {
+        const [
+          { data: settings },
+          { data: classesData, error: clsErr },
+          { data: studentsData },
+          { data: attendanceData },
+          { data: leaveData },
+          { data: confessionsData },
+          { data: activitiesData }
+        ] = await Promise.all([
+          sbClient.from('app_settings').select('*').eq('id', 'global').maybeSingle(),
+          sbClient.from('classes').select('*'),
+          sbClient.from('students').select('*').order('stt', { ascending: true }),
+          sbClient.from('attendance').select('*'),
+          sbClient.from('leave_requests').select('*').order('created_at', { ascending: false }),
+          sbClient.from('confessions').select('*').order('created_at', { ascending: false }),
+          sbClient.from('activities').select('*').order('created_at', { ascending: false })
+        ]);
+
+        if (clsErr) throw clsErr;
+
+        if (!classesData || classesData.length === 0) {
+          await syncAllClassesToSupabase();
+          return;
+        }
+
+        const prevActiveId = rootStore.activeClassId;
+        if (settings) {
+          rootStore.activeClassId = settings.active_class_id || rootStore.activeClassId;
+          rootStore.teacherPin = settings.teacher_pin || rootStore.teacherPin;
+          rootStore.bgTheme = settings.bg_theme || rootStore.bgTheme;
+          rootStore.schoolSlides = Array.isArray(settings.school_slides) ? settings.school_slides : [];
+        }
+
+        const rebuiltClasses = classesData.map(cls => {
+          const clsId = cls.id;
+          const extra = cls.initiative && typeof cls.initiative === 'object' ? cls.initiative : {};
+          const clsStudents = (studentsData || []).filter(s => s.class_id === clsId).map(s => ({
+            stt: Number(s.stt),
+            name: s.name,
+            gender: s.gender || 'Nam',
+            parentName: s.parent_name || '',
+            phone: s.parent_phone || '',
+            group: Number(s.team) || getDefaultGroup8A3(Number(s.stt)),
+            isTeamLeader: s.role === 'Tổ trưởng' || TEAM_LEADERS_8A3.has(Number(s.stt)),
+            scores: s.scores || {},
+            ...(s.badges && typeof s.badges === 'object' && !Array.isArray(s.badges) ? s.badges : {}),
+            points: Number(s.points ?? 0),
+            latestTeacherComment: s.notes || ''
+          }));
+
+          const accounts = (studentsData || []).filter(s => s.class_id === clsId).map(s => ({
+            stt: Number(s.stt),
+            name: s.name,
+            studentCode: s.hs_code || ('HS' + String(s.stt).padStart(2, '0')),
+            parentCode: s.ph_code || ('PH' + String(s.stt).padStart(2, '0'))
+          }));
+
+          const attendanceByDate = {};
+          (attendanceData || []).filter(a => a.class_id === clsId).forEach(a => {
+            attendanceByDate[a.date_key] = a.records || {};
+          });
+
+          const leaveRequests = (leaveData || []).filter(l => l.class_id === clsId).map(l => ({
+            id: l.id,
+            stt: Number(l.student_stt),
+            studentName: l.student_name,
+            date: l.leave_date,
+            reason: l.reason,
+            status: l.status || 'pending',
+            createdAt: l.created_at
+          }));
+
+          const confessions = (confessionsData || []).filter(c => c.class_id === clsId).map(c => ({
+            id: c.id,
+            stt: Number(c.sender_stt),
+            isAnonymous: c.is_anonymous !== false,
+            title: c.category || 'Tâm sự',
+            content: c.content,
+            reply: c.teacher_reply || '',
+            replyDate: c.replied_at ? new Date(c.replied_at).toLocaleDateString('vi-VN') : '',
+            date: c.created_at ? new Date(c.created_at).toLocaleDateString('vi-VN') : TODAY_LABEL
+          }));
+
+          const activities = (activitiesData || []).filter(a => a.class_id === clsId && a.post_type === 'activity').map(a => {
+            const meta = Array.isArray(a.comments) && a.comments[0] ? a.comments[0] : {};
+            return {
+              id: a.id,
+              title: a.title,
+              desc: a.content || '',
+              category: meta.category || 'Sinh hoạt lớp & Ngoại khóa',
+              image: Array.isArray(a.image_urls) ? (a.image_urls[0] || '') : '',
+              author: a.author || 'GVCN',
+              authorStt: meta.authorStt || 0,
+              status: meta.status || 'approved',
+              date: meta.date || TODAY_LABEL
+            };
+          });
+
+          const blogPosts = (activitiesData || []).filter(a => a.class_id === clsId && a.post_type === 'blog').map(a => ({
+            id: a.id,
+            title: a.title,
+            content: a.content || '',
+            author: a.author || 'GVCN',
+            date: a.created_at ? new Date(a.created_at).toLocaleDateString('vi-VN') : TODAY_LABEL
+          }));
+
+          return ensureClassShape({
+            id: cls.id,
+            className: cls.name,
+            schoolName: extra._schoolName || 'Trường THCS & THPT Chi Lăng',
+            schoolYear: cls.school_year || '2026–2027',
+            semester: extra._semester || 'Học kỳ I',
+            currentWeek: cls.current_week || 13,
+            teacherName: extra._teacherName || 'Lê Diệu Ngọc',
+            students: clsStudents,
+            accounts,
+            weeks: cls.weeks || [],
+            weeklyPlans: cls.weekly_plans || {},
+            teamWeeklyPoints: cls.team_weekly_points || {},
+            teamWeeklySubmissions: extra._teamWeeklySubmissions || {},
+            gradeBatches: cls.grade_batches || [],
+            attendanceByDate,
+            seatingPlan: cls.seating_plan || Array(48).fill(null),
+            contactLogs: extra._contactLogs || [],
+            logbookEntries: extra._logbookEntries || [],
+            meetingInfo: extra._meetingInfo || { title: '', date: '', notes: '' },
+            announcements: extra._announcements || [],
+            messages: extra._messages || [],
+            leaveRequests,
+            confessions,
+            activities,
+            blogPosts,
+            initiative: extra._initiativeData || {}
+          });
+        });
+
+        rootStore.classes = rebuiltClasses;
+        if (session && rebuiltClasses.some(c => c.id === prevActiveId)) {
+          rootStore.activeClassId = prevActiveId;
+        }
+        syncActiveClassRef();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore));
+        applyTheme();
+        if (session) renderApp();
+        else renderLoginGate();
+        if (!silent) console.log('✅ Đã đồng bộ dữ liệu từ Supabase!');
+      } catch (err) {
+        console.error('❌ Lỗi tải dữ liệu Supabase:', err);
+      }
+    }
+
+    async function syncClassToSupabase(targetCls = appState) {
+      if (!sbClient || !targetCls) return;
+      isSyncingFromCloud = true;
+      try {
+        await sbClient.from('app_settings').upsert({
+          id: 'global',
+          active_class_id: rootStore.activeClassId,
+          teacher_pin: rootStore.teacherPin || '8888',
+          bg_theme: rootStore.bgTheme || 'jacaranda',
+          school_slides: rootStore.schoolSlides || [],
+          updated_at: new Date().toISOString()
+        });
+
+        await sbClient.from('classes').upsert({
+          id: targetCls.id,
+          name: targetCls.className,
+          school_year: targetCls.schoolYear || '2026–2027',
+          current_week: Number(targetCls.currentWeek) || 13,
+          weeks: targetCls.weeks || [],
+          seating_plan: targetCls.seatingPlan || Array(48).fill(null),
+          weekly_plans: targetCls.weeklyPlans || {},
+          team_weekly_points: targetCls.teamWeeklyPoints || {},
+          grade_batches: targetCls.gradeBatches || [],
+          initiative: {
+            _schoolName: targetCls.schoolName,
+            _semester: targetCls.semester,
+            _teacherName: targetCls.teacherName,
+            _teamWeeklySubmissions: targetCls.teamWeeklySubmissions || {},
+            _contactLogs: targetCls.contactLogs || [],
+            _logbookEntries: targetCls.logbookEntries || [],
+            _meetingInfo: targetCls.meetingInfo || { title: '', date: '', notes: '' },
+            _announcements: targetCls.announcements || [],
+            _messages: targetCls.messages || [],
+            _initiativeData: targetCls.initiative || {}
+          },
+          updated_at: new Date().toISOString()
+        });
+
+        if (Array.isArray(targetCls.students) && targetCls.students.length) {
+          const studentRows = targetCls.students.map(s => {
+            const acc = (targetCls.accounts || []).find(a => Number(a.stt) === Number(s.stt)) || {};
+            return {
+              class_id: targetCls.id,
+              stt: Number(s.stt),
+              name: s.name,
+              team: Number(s.group) || 1,
+              role: s.isTeamLeader ? 'Tổ trưởng' : 'Thành viên',
+              gender: s.gender || '',
+              parent_name: s.parentName || '',
+              parent_phone: s.phone || '',
+              hs_code: acc.studentCode || ('HS' + String(s.stt).padStart(2, '0')),
+              ph_code: acc.parentCode || ('PH' + String(s.stt).padStart(2, '0')),
+              points: Number(s.points ?? 0),
+              scores: s.scores || {},
+              badges: {
+                avgScore: s.avgScore,
+                academicLevel: s.academicLevel,
+                absences: s.absences || { totalP: 0, totalK: 0, totalM: 0 },
+                todayStatus: s.todayStatus || '',
+                behaviorLogs: s.behaviorLogs || [],
+                meetingAttended: !!s.meetingAttended,
+                latestMood: s.latestMood || { id: '', emoji: '', label: 'Chưa check-in', status: 'neutral', note: '' }
+              },
+              notes: s.latestTeacherComment || '',
+              updated_at: new Date().toISOString()
+            };
+          });
+          await sbClient.from('students').upsert(studentRows, { onConflict: 'class_id,stt' });
+        }
+
+        if (targetCls.attendanceByDate) {
+          const attRows = Object.entries(targetCls.attendanceByDate).map(([dateKey, records]) => ({
+            class_id: targetCls.id,
+            date_key: dateKey,
+            records: records || {},
+            updated_at: new Date().toISOString()
+          }));
+          if (attRows.length) {
+            await sbClient.from('attendance').upsert(attRows, { onConflict: 'class_id,date_key' });
+          }
+        }
+
+        await sbClient.from('leave_requests').delete().eq('class_id', targetCls.id);
+        if (Array.isArray(targetCls.leaveRequests) && targetCls.leaveRequests.length) {
+          await sbClient.from('leave_requests').insert(targetCls.leaveRequests.map(l => ({
+            class_id: targetCls.id,
+            student_stt: Number(l.stt) || 0,
+            student_name: l.studentName || '',
+            leave_date: l.date || TODAY_LABEL,
+            reason: l.reason || '',
+            status: l.status || 'pending'
+          })));
+        }
+
+        await sbClient.from('confessions').delete().eq('class_id', targetCls.id);
+        if (Array.isArray(targetCls.confessions) && targetCls.confessions.length) {
+          await sbClient.from('confessions').insert(targetCls.confessions.map(c => ({
+            class_id: targetCls.id,
+            sender_stt: Number(c.stt) || 0,
+            sender_name: c.isAnonymous ? 'Ẩn danh' : (findPortalStudent(c.stt)?.name || ''),
+            is_anonymous: c.isAnonymous !== false,
+            category: c.title || 'Tâm sự',
+            content: c.content || '',
+            teacher_reply: c.reply || null,
+            replied_at: c.reply ? new Date().toISOString() : null
+          })));
+        }
+
+        await sbClient.from('activities').delete().eq('class_id', targetCls.id);
+        const combinedPosts = [
+          ...(targetCls.activities || []).map(a => ({
+            class_id: targetCls.id,
+            post_type: 'activity',
+            title: a.title || '',
+            content: a.desc || '',
+            author: a.author || 'GVCN',
+            image_urls: a.image ? [a.image] : [],
+            comments: [{ category: a.category, authorStt: a.authorStt || 0, status: a.status || 'approved', date: a.date || TODAY_LABEL }]
+          })),
+          ...(targetCls.blogPosts || []).map(b => ({
+            class_id: targetCls.id,
+            post_type: 'blog',
+            title: b.title || '',
+            content: b.content || '',
+            author: b.author || 'GVCN',
+            image_urls: [],
+            comments: []
+          }))
+        ];
+        if (combinedPosts.length) {
+          await sbClient.from('activities').insert(combinedPosts);
+        }
+      } catch (err) {
+        console.error('❌ Lỗi đồng bộ lên Supabase:', err);
+      } finally {
+        setTimeout(() => { isSyncingFromCloud = false; }, 600);
+      }
+    }
+
+    async function syncAllClassesToSupabase() {
+      for (const cls of rootStore.classes) {
+        await syncClassToSupabase(cls);
+      }
+    }
+
+    function saveStore(msg, keepStoredChanges = true) {
       if (portalPreview) return false;
       try {
+        if (keepStoredChanges) {
+          syncInitiatives();
+          syncStoredConfessions();
+        }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore));
+        syncClassToSupabase(appState);
       } catch (error) {
         showToast('Không lưu được dữ liệu trong trình duyệt này.', 'error');
         return false;
       }
-      syncToSupabase();
       if (msg) showToast(msg, 'success');
       return true;
+    }
+
+    let realtimeTimer = null;
+    function startSupabaseRealtime() {
+      if (!sbClient) return;
+      sbClient.channel('educonnect-8a3-sync')
+        .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+          if (isSyncingFromCloud) return;
+          clearTimeout(realtimeTimer);
+          realtimeTimer = setTimeout(() => loadStoreFromSupabase(true), 500);
+        })
+        .subscribe();
     }
 
     // Session & UI State
@@ -1157,7 +1477,7 @@
           </form>
 
           <p class="text-[11px] text-slate-500 text-center leading-relaxed pt-1 border-t border-slate-100">
-            Học sinh và Phụ huynh sử dụng mã riêng do GVCN cấp. Nếu quên mã, vui lòng liên hệ GVCN.
+            Học sinh và phụ huynh dùng mã riêng do GVCN cấp.
           </p>
         </div>`;
       toggleLoginStt();
@@ -1223,10 +1543,9 @@
       renderLoginGate();
     }
 
-    function refreshOnlineView() {
-      loadStore();
-      renderApp();
-      showToast('Đã tải lại dữ liệu lưu trong trình duyệt này.', 'info');
+    async function refreshOnlineView() {
+      await loadStoreFromSupabase(false);
+      showToast('Đã đồng bộ dữ liệu mới nhất từ đám mây Supabase!', 'info');
     }
 
     // =========================================================================
@@ -1236,9 +1555,15 @@
       const viewSession = portalPreview || session;
       const role = viewSession?.role;
       if (!role) return [];
+      const solutions = [
+        { id: 'initiative-home', icon: '🧭', label: 'Tiện ích lớp' },
+        ...initiativeTabs.filter(([id]) => role !== 'parent' || id !== 'listening-station')
+          .map(([id, title]) => ({id, label:title, cardOnly:true}))
+      ];
       if (role === 'teacher') {
         return [
           { id: 'overview', icon: '📊', label: 'Tổng quan & 7 ngày' },
+          ...solutions,
           { id: 'week-plan', icon: '📅', label: 'Kế hoạch tuần' },
           { id: 'cards', icon: '🐼', label: 'Thẻ HS & Khen/Phạt' },
           { id: 'portal-manager', icon: '🖥️', label: 'Quản lý thẻ HS & PH' },
@@ -1260,6 +1585,7 @@
         const st = findPortalStudent(viewSession.stt);
         const items = [
           { id: 'student-home', icon: '🏠', label: 'Góc Học tập của em' },
+          ...solutions,
           { id: 'week-plan', icon: '📅', label: 'Kế hoạch tuần' }
         ];
         if (st && st.isTeamLeader) {
@@ -1276,6 +1602,7 @@
       }
       return [
         { id: 'parent-home', icon: '📋', label: 'Sổ Liên lạc của con' },
+          ...solutions,
         { id: 'week-plan', icon: '📅', label: 'Kế hoạch tuần' },
         { id: 'parent-seven', icon: '📊', label: 'Tổng quan 7 ngày' },
         { id: 'parent-logbook', icon: '📒', label: 'Sổ đầu bài & Vi phạm' },
@@ -1289,6 +1616,7 @@
     function switchTab(tab) {
       if (!getNavItems().some(item => item.id === tab)) return;
       if (tab === 'confessions' || tab === 'student-confess') syncStoredConfessions();
+      if (tab === 'initiative-home' || initiativeTabs.some(([id]) => id === tab)) syncInitiatives();
       currentTab = tab;
       renderApp();
     }
@@ -1321,9 +1649,9 @@
       document.getElementById('sidebar-role-meta').textContent =
         isTeacher ? `${appState.students.length}/${appState.students.length} HS • Tuần ${appState.currentWeek}` :
         (viewSession.role === 'student' && st?.isTeamLeader) ? `⭐ Tổ trưởng Tổ ${st.group} • Lớp ${appState.className}` : `Lớp ${appState.className}${st ? ' • Tổ ' + st.group : ''}`;
-      document.getElementById('sidebar-nav').innerHTML = navItems.map(item => `
+      document.getElementById('sidebar-nav').innerHTML = navItems.filter(item => !item.cardOnly).map(item => `
         <button onclick="switchTab('${item.id}')" class="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all ${
-          currentTab === item.id ? 'bg-gradient-to-r from-sky-600 to-violet-600 text-white shadow-md' : 'text-slate-700 hover:bg-violet-50/80'
+          (currentTab === item.id || (item.id === 'initiative-home' && navItems.some(tab => tab.id === currentTab && tab.cardOnly))) ? 'bg-gradient-to-r from-sky-600 to-violet-600 text-white shadow-md' : 'text-slate-700 hover:bg-violet-50/80'
         }">
           <span>${item.icon}</span><span>${item.label}</span>
         </button>`).join('');
@@ -1356,6 +1684,7 @@
       else if (currentTab === 'parent-seven') view.innerHTML = renderSevenDayCard();
       else if (currentTab === 'parent-logbook') view.innerHTML = renderLogbookView();
       else if (currentTab === 'parent-leave') view.innerHTML = renderParentLeaveView();
+      else view.innerHTML = renderInitiativeTab(currentTab) || '';
     }
 
     // =========================================================================
@@ -1442,6 +1771,7 @@
 
       return `
         <div class="space-y-4">
+          ${renderInitiativeHome()}
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="glass-card rounded-3xl p-4"><div class="text-[11px] font-bold text-slate-500">Sĩ số lớp ${escapeHtml(appState.className)}</div><div class="text-2xl font-extrabold text-sky-700 mt-1">${total} HS</div><div class="text-[11px] text-emerald-700 font-bold">${escapeHtml(appState.schoolYear)} • ${escapeHtml(appState.semester)}</div></div>
             <div class="glass-card rounded-3xl p-4"><div class="text-[11px] font-bold text-slate-500">Học lực ${escapeHtml(appState.semester)} (TT22)</div><div class="text-2xl font-extrabold text-violet-700 mt-1">${tot} Tốt • ${kha} Khá</div><div class="text-[11px] text-rose-600 font-bold">${dat} Đạt • ${chuaDat.length} Chưa đạt</div></div>
@@ -2443,7 +2773,7 @@
       SUBJECTS.forEach(sub => { scores[sub.key] = 0; });
       const num = String(nextStt).padStart(2, '0');
       appState.students.push({
-        stt: nextStt, name,
+        initiativeId: initiativeId(), stt: nextStt, name,
         gender: document.getElementById('as-gender').value,
         group: Number(document.getElementById('as-group').value),
         isTeamLeader: false,
@@ -2521,7 +2851,7 @@
         SUBJECTS.forEach(sub => { scores[sub.key] = 0; });
         const num = String(nextStt).padStart(2, '0');
         appState.students.push({
-          stt: nextStt, name, gender, group, isTeamLeader: false, parentName, phone,
+          initiativeId: initiativeId(), stt: nextStt, name, gender, group, isTeamLeader: false, parentName, phone,
           scores, avgScore: 0, academicLevel: 'Chưa xếp loại',
           absences: { totalP: 0, totalK: 0, totalM: 0 },
           todayStatus: '', points: 0, behaviorLogs: [], meetingAttended: false,
@@ -3250,10 +3580,9 @@
         const next = edit(previous);
         if (!next) return;
         const updated = { ...store, classes: store.classes.map(item => item === cls ? { ...item, confessions: next } : item) };
-        rootStore = { ...rootStore, ...updated };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
         appState.confessions = next;
-        syncToSupabase();
+        syncClassToSupabase(appState);
       } catch {
         return showToast('Không lưu được hòm thư. Nội dung em vừa nhập vẫn còn trong ô soạn.', 'error');
       }
@@ -3881,6 +4210,7 @@
       const myWeekRec = getTeamWeeklyRecord(appState.currentWeek, s.stt);
       return `
         <div class="space-y-4">
+          ${renderInitiativeHome()}
           ${renderWeekPlanShortcut()}
           <div class="glass-card rounded-3xl p-5 bg-gradient-to-r from-violet-50 to-sky-50 border-2 border-violet-200 flex flex-wrap justify-between items-center gap-3">
             <div class="flex items-center gap-3">
@@ -4127,6 +4457,7 @@
       if (!s) return '<div class="glass-card rounded-3xl p-6 text-center text-xs text-slate-500">Chưa có hồ sơ học sinh.</div>';
       return `
         <div class="space-y-4">
+          ${renderInitiativeHome()}
           ${renderWeekPlanShortcut()}
           <div class="glass-card rounded-3xl p-5 bg-gradient-to-r from-sky-50 to-rose-50 border-2 border-sky-200 flex flex-wrap justify-between items-center gap-3">
             <div><div class="text-[11px] font-extrabold text-sky-700 uppercase">Sổ Liên lạc Điện tử Online • Lớp ${escapeHtml(appState.className)}</div><h2 class="text-xl font-extrabold">Học sinh: #${s.stt} ${escapeHtml(s.name)}</h2><p class="text-xs text-slate-600 mt-0.5">Phụ huynh: <strong>${escapeHtml(s.parentName || 'Chưa cập nhật')}</strong> • SĐT: ${escapeHtml(s.phone || '—')}</p></div>
@@ -4575,6 +4906,7 @@
       if (rootStore.classes.length <= 1) return showToast('Cần giữ lại ít nhất 1 lớp trong hệ thống.', 'warning');
       if (id === appState.id) return showToast('Không thể xóa lớp đang mở. Hãy chuyển sang lớp khác trước.', 'warning');
       rootStore.classes = rootStore.classes.filter(c => c.id !== id);
+      if (sbClient) sbClient.from('classes').delete().eq('id', id).then(() => {});
       saveStore('Đã xóa lớp khỏi danh sách lưu trữ.');
       openClassYearModal();
     }
@@ -4636,7 +4968,7 @@
           rootStore = { ...createCleanRootStore(), ...parsed };
           rootStore.classes = rootStore.classes.map(ensureClassShape);
           syncActiveClassRef();
-          saveStore('Đã khôi phục toàn bộ dữ liệu các lớp & năm học!');
+          saveStore('Đã khôi phục toàn bộ dữ liệu các lớp & năm học!', false);
           closeModal();
           renderApp();
         } catch (err) {
@@ -4647,7 +4979,10 @@
     }
 
     window.addEventListener('storage', event => {
-      if (event.key === STORAGE_KEY && event.newValue) syncStoredConfessions();
+      if (event.key === STORAGE_KEY && event.newValue) {
+        syncStoredConfessions();
+        syncInitiatives();
+      }
     });
 
     document.addEventListener('visibilitychange', () => {
@@ -4658,12 +4993,893 @@
       label.textContent = `Tuần hiện tại ${week} · Đang xem tuần ${getDisplayedSectionWeek()}`;
     });
 
-    // Khởi chạy ở chế độ Online (tải dữ liệu Supabase trước khi mở màn hình Đăng nhập)
-    (async () => {
-      await loadStore();
-      applyTheme();
-      renderLoginGate();
-    })();
+    // Quy trình của sáng kiến, lưu riêng theo từng lớp trong bản sao lưu EduConnect.
+    const initiativeTabs = [
+      ['info-station', 'Trạm thông tin số một chạm', 'Lịch tuần, bản tin cuối tuần, Góc Tỏa sáng, cẩm nang và liên hệ riêng.', '#4d76c5'],
+      ['listening-station', 'Trạm lắng nghe', 'Phiếu phản hồi theo đợt, hòm thư và theo dõi hỗ trợ.', '#7354b9'],
+      ['digital-tasks', 'Nhiệm vụ an toàn số và AI', 'Phân tích tình huống, kiểm chứng dữ kiện và sửa bài theo góp ý.', '#28836f'],
+      ['family-companion', 'Đồng hành số tại gia đình', 'Thỏa thuận ba bên và Sổ Điểm cộng nỗ lực.', '#b66b24']
+    ];
+
+    const digitalHandbook = [
+      ['3 Không', ['Không cung cấp mật khẩu, mã OTP hoặc thông tin cá nhân cho người lạ.', 'Không mở đường dẫn đáng ngờ hoặc phát tán nội dung làm tổn thương người khác.', 'Không chép nguyên văn câu trả lời của AI để nộp bài.']],
+      ['3 Nên', ['Nên kiểm tra nguồn và dữ kiện trước khi tin hoặc chia sẻ.', 'Nên dừng lại, lưu bằng chứng phù hợp và báo người lớn tin cậy khi gặp tình huống bất an.', 'Nên dùng AI để gợi ý, sau đó tự kiểm chứng và viết lại bằng lời của mình.']]
+    ];
+
+    const listeningQuestions = [
+      ['topic', 'Điều em muốn nhà trường hỗ trợ nhất trong đợt này là gì?', ['Học tập và bài tập', 'Bạn bè và giao tiếp', 'Sắp xếp thời gian', 'Sử dụng thiết bị và an toàn số', 'Hiện em ổn', 'Khác']],
+      ['feeling', 'Gần đây em thấy thế nào khi đến lớp?', ['Thoải mái', 'Bình thường', 'Đôi lúc lo lắng', 'Thường thấy lo lắng']],
+      ['confidence', 'Khi gặp khó khăn, em thấy việc tìm người hỗ trợ thế nào?', ['Dễ', 'Đôi khi khó', 'Em chưa biết nhờ ai']],
+      ['support', 'Em có muốn cô trao đổi riêng với em không?', ['Có, em muốn cô liên hệ', 'Em sẽ chủ động khi cần', 'Hiện em chưa cần']]
+    ];
+
+    const digitalTaskSamples = [
+      {title:'Bảo vệ dữ liệu cá nhân', situation:'Một tài khoản lạ nhắn trong nhóm rằng em được tặng quà và yêu cầu gửi số điện thoại, ảnh thẻ học sinh và mã OTP.', instruction:'Chỉ ra dấu hiệu đáng ngờ, nêu cách xử lí và giải thích vì sao.'},
+      {title:'Kiểm chứng email do AI gợi ý', situation:'Đề yêu cầu thông báo ngày nghỉ là thứ Ba. Email gợi ý viết: “Our class will have a day off on Thursday.”', instruction:'Xác định dữ kiện sai, sửa email bằng tiếng Anh và nêu căn cứ lấy từ đề.'},
+      {title:'Ứng xử an toàn trong nhóm trò chuyện', situation:'Một bạn đăng ảnh bạn cùng lớp vào nhóm chat, kèm bình luận chê bai và rủ các bạn chuyển tiếp.', instruction:'Nhận diện vấn đề, viết một câu phản hồi phù hợp và giải thích em sẽ tìm hỗ trợ ở đâu.'}
+    ];
+
+    const initiativeRubric = [
+      ['identify', 'Nhận diện vấn đề'], ['respond', 'Cách xử lí'], ['justify', 'Giải thích dựa trên căn cứ']
+    ];
+
+    function jumpToDigitalHandbook() {
+      switchTab('info-station');
+      document.getElementById('init-handbook')?.scrollIntoView({block:'start'});
+    }
+
+    const initiativeEsc = escapeHtml;
+    const initiativeView = () => portalPreview || session;
+    const isInitiativeTeacher = () => session?.role === 'teacher' && !portalPreview;
+    const initiativeDate = () => schoolCalendarDay();
+    const initiativeToday = () => formatMeetingDate(initiativeDate());
+    const initiativeId = () => globalThis.crypto?.randomUUID?.() || 'ec-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    let initiativePeriod = '';
+    let initiativeTask = '';
+    let initiativeStudent = '';
+
+    function ensureInitiative(cls) {
+      const data = cls.initiative ||= {};
+      for (const key of ['bulletins', 'periods', 'tasks', 'families', 'threads', 'spotlights']) data[key] ||= {};
+      return data;
+    }
+
+    function initiativePersonKey(student) {
+      return student ? (student.initiativeId || JSON.stringify([Number(student.stt), student.name])) : '';
+    }
+
+    function initiativeSttLabel(stt) {
+      return 'HS' + String(stt).padStart(2, '0');
+    }
+
+    function findInitiativeStudent(key) {
+      return appState.students.find(student => initiativePersonKey(student) === key);
+    }
+
+    function syncInitiatives() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        for (const cls of rootStore.classes) {
+          const data = saved?.classes?.find(item => item.id === cls.id)?.initiative;
+          if (data) cls.initiative = data;
+        }
+      } catch {}
+    }
+
+    async function updateInitiative(edit, message) {
+      if (!session || portalPreview) return false;
+      const actor = session;
+      const classId = appState.id;
+      const commit = () => {
+        if (session !== actor || portalPreview || appState.id !== classId) return false;
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const store = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(rootStore));
+        const storedClass = store.classes.find(cls => cls.id === classId);
+        if (!storedClass) throw new Error('Lớp đã thay đổi. Hãy tải lại dữ liệu.');
+        const data = ensureInitiative(storedClass);
+        const actorStudent = storedClass.students.find(student => Number(student.stt) === Number(actor.stt));
+        if (actor.role !== 'teacher' && (!actorStudent ||
+            initiativePersonKey(actorStudent) !== initiativePersonKey(findPortalStudent(actor.stt)))) {
+          throw new Error('Hồ sơ thẻ đã thay đổi. Hãy tải lại dữ liệu.');
+        }
+        edit(data, storedClass, initiativePersonKey(actorStudent));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        appState.initiative = data;
+        syncClassToSupabase(appState);
+        return true;
+      };
+      try {
+        const saved = await (navigator.locks ? navigator.locks.request(STORAGE_KEY + '-initiative', commit) : commit());
+        if (saved) {
+          showToast(message);
+          renderApp();
+        }
+        return saved;
+      } catch (error) {
+        showToast(error.name === 'QuotaExceededError' ? 'Bộ nhớ trình duyệt đã đầy. Nội dung đang nhập vẫn còn.' : (error.message || 'Không lưu được dữ liệu.'), 'warning');
+        return false;
+      }
+    }
+
+    function requireInitiative(condition, message = 'Dữ liệu đã thay đổi. Hãy bấm Cập nhật và thử lại.') {
+      if (!condition) throw new Error(message);
+    }
+
+    function initiativeButton(label, action, key = '', primary = false, disabled = false) {
+      return `<button type="button" class="init-button ${primary ? 'init-primary' : ''}" data-init-action="${action}" data-key="${initiativeEsc(key)}" ${disabled ? 'disabled' : ''}>${initiativeEsc(label)}</button>`;
+    }
+
+    function initiativeLink(label, tab) {
+      return `<button type="button" class="init-button" onclick="switchTab('${tab}')">${initiativeEsc(label)}</button>`;
+    }
+
+    function initiativeSubmit(label, value = 'save', primary = true) {
+      return `<button type="submit" name="intent" value="${value}" class="init-button ${primary ? 'init-primary' : ''}" ${portalPreview ? 'disabled' : ''}>${initiativeEsc(label)}</button>`;
+    }
+
+    function initiativeForm(action, key, content) {
+      return `<form class="init-form" data-init-form="${action}" data-key="${initiativeEsc(key)}"><fieldset class="init-form" ${portalPreview ? 'disabled' : ''}>${content}</fieldset></form>`;
+    }
+
+    function initiativeField(name, label, value = '', type = 'text', required = true, max = 400, attributes = '') {
+      const attrs = `name="${name}" ${required ? 'required' : ''} maxlength="${max}" ${attributes}`;
+      return `<label>${initiativeEsc(label)}${type === 'textarea'
+        ? `<textarea ${attrs} rows="3">${initiativeEsc(value)}</textarea>`
+        : `<input ${attrs} type="${type}" value="${initiativeEsc(value)}">`}</label>`;
+    }
+
+    function initiativeSelect(name, label, options, selected = '', attrs = '') {
+      return `<label class="init-filter">${initiativeEsc(label)}<select name="${name}" ${attrs}>
+        ${options.map(([value, text]) => `<option value="${initiativeEsc(value)}" ${String(selected) === String(value) ? 'selected' : ''}>${initiativeEsc(text)}</option>`).join('')}
+      </select></label>`;
+    }
+
+    function initiativeText(label, value) {
+      return value ? `<p><strong>${initiativeEsc(label)}</strong><br><span class="init-body">${initiativeEsc(value)}</span></p>` : '';
+    }
+
+    function initiativeMetrics(items) {
+      return `<div class="init-metrics">${items.map(([title, value]) => `<div class="init-item init-metric"><span class="init-muted">${initiativeEsc(title)}</span><strong>${initiativeEsc(value)}</strong></div>`).join('')}</div>`;
+    }
+
+    function initiativeShell(title, description, contents) {
+      return `<div class="initiative"><header class="init-hero">
+        ${initiativeLink('← Tiện ích lớp', 'initiative-home')}
+        <h2>${initiativeEsc(title)}</h2><p>${initiativeEsc(description)}</p>
+      </header>${contents}</div>`;
+    }
+
+    function initiativeCardStatus(data, viewer) {
+      const who = initiativePersonKey(findPortalStudent(viewer.stt));
+      const bulletin = data.bulletins[appState.currentWeek]?.published;
+      const tasks = initiativeSorted(data.tasks, 'created').filter(task => task.published);
+      const family = data.families[who];
+      if (viewer.role === 'teacher') {
+        const activeKeys = new Set(appState.students.map(initiativePersonKey));
+        const messages = Object.entries(data.threads).filter(([key, thread]) => activeKeys.has(key) && thread.at(-1)?.role === 'parent').length;
+        const listening = initiativeSorted(data.periods, 'start').reduce((count, period) => count +
+          Object.entries(period.responses).filter(([key, response]) => activeKeys.has(key) && !response.follow?.checked &&
+            (response.follow?.action || response.answers.support === listeningQuestions[3][2][0])).length, 0);
+        const reviews = tasks.reduce((count, task) => count + Object.entries(task.submissions).filter(([key, revisions]) =>
+          activeKeys.has(key) && taskNeedsTeacher(revisions)).length, 0);
+        const agreements = Object.entries(data.families).filter(([key, item]) =>
+          activeKeys.has(key) && item.agreement && !item.agreement.confirmations.teacher).length;
+        return {
+          'info-station':messages ? `${messages} gia đình chờ hồi âm` : '',
+          'listening-station':listening ? `${listening} phiếu cần theo dõi` : '',
+          'digital-tasks':reviews ? `${reviews} lượt cần phản hồi` : '',
+          'family-companion':agreements ? `${agreements} thỏa thuận chờ GVCN` : ''
+        };
+      }
+      const available = initiativeSorted(data.periods, 'start').some(period => initiativeIsOpen(period) && !period.responses[who]);
+      const pending = tasks.filter(task => {
+        const last = task.submissions[who]?.at(-1);
+        return last ? last.review?.revise : !task.due || task.due >= initiativeDate();
+      }).length;
+      return {
+        'info-station':bulletin && viewer.role === 'parent' && !bulletin.acks[who] ? 'Bản tin chờ xác nhận' : '',
+        'listening-station':available ? 'Có phiếu đang mở' : '',
+        'digital-tasks':viewer.role === 'student' && pending ? `${pending} nhiệm vụ có thể nộp` : '',
+        'family-companion':family?.agreement && !family.agreement.confirmations[viewer.role] ? 'Thỏa thuận chờ xác nhận' : ''
+      };
+    }
+
+    function renderInitiativeHome() {
+      const viewer = initiativeView();
+      const cards = initiativeTabs.filter(([key]) => viewer.role !== 'parent' || key !== 'listening-station');
+      const statuses = initiativeCardStatus(ensureInitiative(appState), viewer);
+      const actions = {
+        teacher:['Xem bản tin và tin nhắn', 'Xem phiếu và hỗ trợ', 'Giao bài và phản hồi', 'Quản lý thỏa thuận và tiến bộ'],
+        student:['Xem bản tin và đề cử việc tốt', 'Gửi phản hồi riêng', 'Làm bài và xem góp ý', 'Xem và xác nhận thỏa thuận'],
+        parent:['Xem bản tin và nhắn GVCN', '', 'Xem bài và trao đổi với GVCN', 'Xác nhận và phản hồi tiến bộ']
+      }[viewer.role];
+      return `<section class="initiative" aria-label="Tiện ích lớp"><div class="init-grid">${cards.map(([key, title, summary, color]) =>
+        `<button type="button" class="init-panel init-tile" style="--tile:${color}" onclick="openInitiativeCard('${key}')">
+          <span class="init-card-title">${initiativeEsc(title)}</span><span class="init-card-summary">${initiativeEsc(summary)}</span>
+          <span class="init-card-footer"><span class="init-card-action">${initiativeEsc(actions[initiativeTabs.findIndex(([id]) => id === key)])} →</span>
+          ${statuses[key] ? `<span class="init-status">${initiativeEsc(statuses[key])}</span>` : ''}</span>
+        </button>`).join('')}</div></section>`;
+    }
+
+    function openInitiativeCard(tab) {
+      if (tab === 'info-station') {
+        selectedPlanWeek = appState.currentWeek;
+        if (isInitiativeTeacher()) initiativeStudent = '';
+      }
+      if (tab === 'digital-tasks' && isInitiativeTeacher()) {
+        syncInitiatives();
+        const data = ensureInitiative(appState);
+        initiativeTask = initiativeSorted(data.tasks, 'created').find(task =>
+          task.published && Object.values(task.submissions).some(taskNeedsTeacher))?.id || '';
+      }
+      switchTab(tab);
+    }
+
+    function initiativeStudentOptions() {
+      return appState.students.map(student => [initiativePersonKey(student), `${initiativeSttLabel(student.stt)} · ${student.name}`]);
+    }
+
+    function initiativeSorted(records, key = 'date') {
+      return Object.values(records || {}).sort((a, b) => String(b[key] || '').localeCompare(String(a[key] || '')));
+    }
+
+    const bulletinFields = [
+      ['title','Tiêu đề'], ['bright1','Điểm sáng 1'], ['bright2','Điểm sáng 2'], ['bright3','Điểm sáng 3'],
+      ['next1','Việc cần lưu ý 1'], ['next2','Việc cần lưu ý 2'], ['question','Câu hỏi gợi mở cho gia đình']
+    ];
+
+    function renderBulletinContent(bulletin) {
+      return `<h4>${initiativeEsc(bulletin.title)}</h4>
+        <strong id="init-spotlights">Góc Tỏa sáng</strong><ol class="init-list">${[1,2,3].map(n => `<li>${initiativeEsc(bulletin['bright' + n])}</li>`).join('')}</ol>
+        <strong>Việc cần lưu ý tuần tới</strong><ol class="init-list">${[1,2].map(n => `<li>${initiativeEsc(bulletin['next' + n])}</li>`).join('')}</ol>
+        ${initiativeText('Câu hỏi gợi mở', bulletin.question)}`;
+    }
+
+    function renderFamilyThread(data, who) {
+      const teacher = isInitiativeTeacher();
+      const viewer = initiativeView();
+      if (viewer.role === 'student') return '';
+      const awaitingReply = key => data.threads[key]?.at(-1)?.role === 'parent';
+      const studentOptions = initiativeStudentOptions().sort(([a], [b]) => Number(Boolean(awaitingReply(b))) - Number(Boolean(awaitingReply(a))));
+      const key = teacher ? (findInitiativeStudent(initiativeStudent) ? initiativeStudent : studentOptions[0]?.[0]) : who;
+      const thread = data.threads[key] || [];
+      return `<section class="init-panel" id="init-private"><h3>Liên hệ riêng với GVCN</h3>
+        ${teacher && studentOptions.length ? initiativeSelect('person', 'Chọn gia đình', studentOptions.map(([id, label]) => [id, label + (awaitingReply(id) ? ' · Chờ hồi âm' : '')]), key, 'data-init-filter="person"') : ''}
+        ${teacher ? `<p class="init-muted">Gia đình chờ hồi âm: ${studentOptions.filter(([value]) => awaitingReply(value)).length}</p>
+          <div>${initiativeLink('Danh bạ gọi / Zalo', 'contacts')}</div>` : ''}
+        ${key ? `<div class="init-form">${thread.slice().reverse().map(item => `<div class="init-item"><h4>${item.role === 'teacher' ? 'GVCN' : 'Phụ huynh'} · ${initiativeEsc(formatMeetingDate(item.date))}</h4><p class="init-body">${initiativeEsc(item.text)}</p></div>`).join('') || '<p class="init-muted">Chưa có tin nhắn với gia đình này.</p>'}</div>
+          ${initiativeForm('message', key, initiativeField('message', 'Tin nhắn cá nhân', '', 'textarea', true, 1500) + '<div>' + initiativeSubmit('Gửi tin nhắn') + '</div>')}` : ''}</section>`;
+    }
+
+    function renderInfoStation() {
+      const data = ensureInitiative(appState);
+      const viewer = initiativeView();
+      const teacher = isInitiativeTeacher();
+      const who = initiativePersonKey(findPortalStudent(viewer.stt));
+      const week = Number(selectedPlanWeek);
+      const entry = data.bulletins[week] || {};
+      const bulletin = entry.published;
+      const draft = entry.draft || bulletin || {};
+      const plan = appState.weeklyPlans[week]?.published;
+      const ack = bulletin?.acks || {};
+      const count = initiativeStudentOptions().filter(([key]) => ack[key]).length;
+      const suggestions = (data.spotlights[week] || []).filter(item => teacher || (viewer.role === 'student' && item.person === who));
+
+      return initiativeShell('Trạm thông tin số một chạm', 'Lịch tuần, bản tin cuối tuần và kênh phối hợp của lớp.', `
+        <section class="init-panel"><div class="init-row init-between">
+          <div><h3>Lịch và nhiệm vụ tuần</h3><p class="init-muted">${initiativeEsc(plan?.title || 'Tuần này chưa có kế hoạch đã đăng.')}</p></div>
+          ${initiativeSelect('week', 'Tuần hiển thị', Array.from({length:35}, (_, i) => [i + 1, 'Tuần ' + (i + 1)]), week, 'data-init-filter="week"')}
+        </div><div class="init-row">
+          ${initiativeLink('Xem lịch và nhiệm vụ', 'week-plan')}
+          ${bulletin ? '<a class="init-button" href="#init-spotlights">Góc Tỏa sáng</a>' : '<a class="init-button" href="#init-suggestions">Góc Tỏa sáng</a>'}
+          ${initiativeLink('Ảnh và hoạt động đã duyệt', 'gallery')}
+          <a class="init-button" href="#init-handbook">Tủ cẩm nang</a>
+          ${viewer.role !== 'student' ? '<a class="init-button" href="#init-private">Liên hệ riêng</a>' : initiativeLink('Trạm lắng nghe', 'listening-station')}
+        </div></section>
+        <section class="init-panel">
+          <div class="init-row init-between"><h3>Bản tin đồng hành cuối tuần · Tuần ${week}</h3>
+          ${teacher ? initiativeButton('Chép mẫu câu lệnh biên tập với AI', 'bulletin-prompt') : ''}</div>
+          ${bulletin ? `<article class="init-item">${renderBulletinContent(bulletin)}
+            <p class="init-muted">Đăng ngày ${initiativeEsc(formatMeetingDate(bulletin.date))}</p>
+            <div class="init-row">${initiativeButton('Tải ảnh PNG', 'bulletin-image', week)}
+            ${viewer.role === 'parent' ? initiativeButton(ack[who] ? 'Đã xác nhận' : 'Xác nhận đã xem', 'bulletin-ack', week + '|' + bulletin.id, true, Boolean(ack[who] || portalPreview)) + '<a class="init-button" href="#init-private">Trao đổi với GVCN</a>' : ''}</div>
+            ${teacher ? `<details><summary>${count}/${appState.students.length} gia đình đã xác nhận trên web</summary><p class="init-muted">${initiativeEsc(initiativeStudentOptions().filter(([key]) => ack[key]).map(([, label]) => label).join(' · ') || 'Chưa có xác nhận.')}</p></details>` : ''}
+          </article>` : '<p class="init-muted">Chưa có bản tin đã duyệt cho tuần này.</p>'}
+          ${teacher ? `<details ${!bulletin || entry.draft ? 'open' : ''}><summary>${entry.draft ? 'Bản nháp đang soạn' : 'Biên tập bản tin'}</summary>
+            <p class="init-muted">Đối chiếu lịch với thông báo của trường. Có thể tải ảnh sau khi duyệt và gửi thủ công qua nhóm Zalo lớp.</p>
+            ${initiativeForm('bulletin', week, bulletinFields.map(([name, label]) =>
+              initiativeField(name, label, draft[name], 'text', false, name === 'title' ? 100 : 170)).join('') +
+              '<div class="init-row">' + initiativeSubmit('Lưu nháp', 'draft', false) + initiativeSubmit('Duyệt và đăng bản tin', 'publish') + '</div>')}
+          </details>` : ''}
+        </section>
+        <section class="init-panel" id="init-suggestions"><h3>Đề cử cho Góc Tỏa sáng</h3>
+          ${viewer.role === 'student' ? initiativeForm('spotlight', week, initiativeField('note', 'Việc tốt hoặc hoạt động lớp em muốn đề cử', '', 'textarea', true, 400) + '<div>' + initiativeSubmit('Gửi đề cử cho GVCN') + '</div>') : ''}
+          ${viewer.role === 'parent' ? '<p class="init-muted">Các điểm sáng đã duyệt được đăng trong Bản tin đồng hành cuối tuần.</p>' : ''}
+          ${suggestions.map(item => `<article class="init-item"><p class="init-muted">${teacher ? initiativeEsc(initiativeSttLabel(item.stt)) + ' · ' : ''}${initiativeEsc(formatMeetingDate(item.date))}</p>
+            <p class="init-body">${initiativeEsc(item.note)}</p>
+            ${teacher ? initiativeButton('Chép để biên tập bản tin', 'spotlight-copy', item.id) : ''}
+          </article>`).join('') || (teacher ? '<p class="init-muted">Tuần này chưa có đề cử.</p>' : '')}
+        </section>
+        <section class="init-panel" id="init-handbook"><h3>Tủ cẩm nang · Quy tắc 3 Không – 3 Nên</h3><div class="init-grid">${digitalHandbook.map(([label, items]) => `<article class="init-item"><h4>${label}</h4><ul class="init-list">${items.map(item => `<li>${initiativeEsc(item)}</li>`).join('')}</ul></article>`).join('')}</div></section>
+        ${renderFamilyThread(data, who)}`);
+    }
+
+    function downloadBulletinImage(week) {
+      const bulletin = ensureInitiative(appState).bulletins[week]?.published;
+      if (!bulletin) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      const ctx = canvas.getContext('2d');
+      const lines = [];
+      const add = (text, size, color, bold, after = 12) => {
+        const font = `${bold ? '700' : '400'} ${size}px Arial, sans-serif`;
+        ctx.font = font;
+        let line = '';
+        for (const word of String(text).split(/\s+/)) {
+          const next = line ? line + ' ' + word : word;
+          if (ctx.measureText(next).width <= 920) {
+            line = next;
+            continue;
+          }
+          if (line) lines.push({text:line, font, color, height:size * 1.3});
+          line = '';
+          for (const char of word) {
+            if (ctx.measureText(line + char).width > 920) {
+              lines.push({text:line, font, color, height:size * 1.3});
+              line = '';
+            }
+            line += char;
+          }
+        }
+        lines.push({text:line, font, color, height:size * 1.3 + after});
+      };
+      add(`LỚP ${appState.className}  ·  TUẦN ${week}`, 28, '#384b94', true, 18);
+      add('Bản tin đồng hành cuối tuần', 48, '#192b51', true, 12);
+      add(bulletin.title, 36, '#192b51', true, 26);
+      add('Góc Tỏa sáng', 34, '#384b94', true);
+      for (let n = 1; n <= 3; n++) add(n + '. ' + bulletin['bright' + n], 31, '#26354f', false);
+      add('Việc cần lưu ý tuần tới', 34, '#384b94', true);
+      for (let n = 1; n <= 2; n++) add(n + '. ' + bulletin['next' + n], 31, '#26354f', false);
+      add('Câu hỏi gợi mở cho gia đình', 34, '#384b94', true);
+      add(bulletin.question, 31, '#26354f', false, 28);
+      add('EduConnect AI  ·  ' + formatMeetingDate(bulletin.date), 24, '#50617a', false, 0);
+      canvas.height = Math.ceil(150 + lines.reduce((height, line) => height + line.height, 0));
+      ctx.fillStyle = '#edf1fb';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(34, 34, canvas.width - 68, canvas.height - 68);
+      ctx.fillStyle = '#384b94';
+      ctx.fillRect(34, 34, 14, canvas.height - 68);
+      let y = 76;
+      ctx.textBaseline = 'top';
+      for (const line of lines) {
+        ctx.font = line.font;
+        ctx.fillStyle = line.color;
+        ctx.fillText(line.text, 80, y);
+        y += line.height;
+      }
+      const link = document.createElement('a');
+      link.href = canvas.toDataURL('image/png');
+      link.download = 'Ban_tin_dong_hanh_Tuan_' + week + '.png';
+      link.click();
+    }
+
+    function initiativeIsOpen(record, date = initiativeDate()) {
+      return record && record.start <= date && date <= record.end;
+    }
+
+    function initiativePeriodStatus(period) {
+      return initiativeIsOpen(period) ? 'Đang nhận phiếu' : initiativeDate() < period.start ? 'Sắp mở' : 'Đã kết thúc';
+    }
+
+    function listeningFields() {
+      return listeningQuestions.map(([key, question, choices]) =>
+        initiativeSelect(key, question, [['', 'Chọn câu trả lời'], ...choices.map(choice => [choice, choice])], '', 'required')).join('') +
+        initiativeField('note', 'Điều em muốn chia sẻ thêm (tự nguyện)', '', 'textarea', false, 1200);
+    }
+
+    function renderListeningResponse(response, period, who) {
+      const follow = response.follow || {};
+      const flagged = response.answers.support === listeningQuestions[3][2][0];
+      return `<details class="init-item"><summary>${initiativeEsc(initiativeSttLabel(response.stt))}
+        · ${response.source === 'paper' ? 'Phiếu giấy' : 'Phiếu web'}
+        · ${follow.checked ? 'Đã rà soát' : follow.action ? ((follow.due < initiativeDate() ? 'Quá hẹn ' : 'Hẹn rà soát ') + initiativeEsc(formatMeetingDate(follow.due))) : flagged ? 'Em muốn được trao đổi riêng' : 'Chưa ghi hỗ trợ'}</summary>
+        ${listeningQuestions.map(([key, title]) => initiativeText(title, response.answers[key])).join('')}
+        ${initiativeText('Chia sẻ thêm', response.note)}
+        ${findInitiativeStudent(who) ? `<div>${initiativeButton('Mở kênh trao đổi với gia đình', 'open-family-thread', who)}</div>` : ''}
+        ${initiativeForm('follow', period.id, `<input type="hidden" name="person" value="${initiativeEsc(who)}">
+          ${initiativeField('action', 'Việc đã thống nhất với học sinh', follow.action, 'textarea', true, 800)}
+          ${initiativeField('due', 'Ngày hẹn kiểm tra lại', follow.due, 'date')}
+          ${initiativeField('result', 'Kết quả kiểm tra lại (điền sau khi rà soát)', follow.result, 'textarea', false, 800)}
+          <div>${initiativeSubmit('Lưu nhật ký hỗ trợ')}</div>`)}
+      </details>`;
+    }
+
+    function renderListeningStation() {
+      const data = ensureInitiative(appState);
+      const viewer = initiativeView();
+      if (viewer.role === 'parent') return '';
+      const teacher = isInitiativeTeacher();
+      const who = initiativePersonKey(findPortalStudent(viewer.stt));
+      const periods = initiativeSorted(data.periods, 'start');
+      const period = data.periods[initiativePeriod] || periods.find(item => initiativeIsOpen(item)) || periods[0];
+      const responses = Object.entries(period?.responses || {});
+      const mine = period?.responses[who];
+      const paperOptions = initiativeStudentOptions().filter(([key]) => !period?.responses[key]);
+      const needsFollow = responses.filter(([, record]) => Boolean(record.follow?.action) || record.answers.support === listeningQuestions[3][2][0]);
+      return initiativeShell('Trạm lắng nghe ' + appState.className, 'Mỗi đợt có bốn câu hỏi ngắn và một phần chia sẻ tự nguyện.', `
+        <section class="init-panel"><div class="init-row init-between"><h3>Phiếu theo đợt</h3>
+          ${initiativeLink('Điều em muốn nói', teacher ? 'confessions' : 'student-confess')}</div>
+          ${period ? initiativeSelect('period', 'Chọn đợt', periods.map(item => [item.id, item.title]), period.id, 'data-init-filter="period"') : '<p class="init-muted">Chưa có đợt khảo sát.</p>'}
+          ${period ? `<div class="init-row"><span class="init-status">${initiativePeriodStatus(period)}</span><p class="init-muted">${initiativeEsc(formatMeetingDate(period.start))} đến ${initiativeEsc(formatMeetingDate(period.end))}</p></div>` : ''}
+          ${teacher ? `<details><summary>Mở đợt lắng nghe</summary>${initiativeForm('period', '', initiativeField('title', 'Tên đợt') +
+            '<div class="init-grid">' + initiativeField('start', 'Ngày mở', initiativeDate(), 'date') + initiativeField('end', 'Ngày kết thúc', initiativeDate(), 'date') + '</div><div>' + initiativeSubmit('Tạo đợt') + '</div>')}</details>` : ''}
+          ${teacher && period ? `<details><summary>Cập nhật thời gian của đợt đang xem</summary>${initiativeForm('period', period.id, initiativeField('title', 'Tên đợt', period.title) +
+            '<div class="init-grid">' + initiativeField('start', 'Ngày mở', period.start, 'date') + initiativeField('end', 'Ngày kết thúc', period.end, 'date') + '</div><div>' + initiativeSubmit('Lưu thời gian') + '</div>')}</details>` : ''}
+          ${!teacher && mine ? '<p class="init-note">Em đã gửi phiếu cho đợt này.</p>' : ''}
+          ${!teacher && period && initiativeIsOpen(period) && !mine ? initiativeForm('listening', period.id, listeningFields() + '<div>' + initiativeSubmit('Gửi phiếu cho GVCN') + '</div>') : ''}
+          ${!teacher && period && !mine ? '<p class="init-muted">Em có thể nộp phiếu giấy trực tiếp cho GVCN khi chưa thuận tiện dùng thiết bị.</p>' : ''}
+        </section>
+        ${teacher && period ? `<section class="init-panel"><h3>Tổng hợp và nhật ký hỗ trợ</h3>
+          ${initiativeMetrics([['Học sinh có phiếu hợp lệ', responses.length], ['Lượt cần theo dõi', needsFollow.length], ['Đã kiểm tra lại đúng hẹn', responses.filter(([, record]) => record.follow?.checked && record.follow.checked <= record.follow.due).length]])}
+          <p class="init-muted">Bản chép cho AI chỉ dùng số đếm của nhóm có ít nhất 5 phiếu. Phiếu gốc và nhật ký được xem trong thẻ GVCN.</p>
+          <div>${initiativeButton('Chép số liệu gộp và câu lệnh cho AI', 'listening-prompt', period.id)}</div>
+          ${paperOptions.length ? `<details><summary>Nhập phiếu giấy</summary>${initiativeForm('listening', period.id,
+            initiativeSelect('person', 'Học sinh', [['', 'Chọn học sinh'], ...paperOptions], '', 'required') + listeningFields() + '<div>' + initiativeSubmit('Lưu phiếu giấy') + '</div>')}</details>` : ''}
+          ${responses.map(([key, response]) => renderListeningResponse(response, period, key)).join('') || '<p class="init-muted">Chưa có phiếu trong đợt này.</p>'}
+        </section>` : ''}`);
+    }
+
+    function renderDigitalRevision(revision, index) {
+      return `<article class="init-item"><h4>Lần nộp ${index + 1} · ${initiativeEsc(formatMeetingDate(revision.date))} · ${revision.source === 'paper' ? 'Phiếu giấy' : 'Trên web'}</h4>
+          ${initiativeText('Nhận diện vấn đề', revision.identify)}
+          ${initiativeText('Cách xử lí', revision.respond)}
+          ${initiativeText('Căn cứ', revision.justify)}
+          ${revision.review ? `<p><strong>Rubric</strong> · ${initiativeRubric.map(([key, label]) => initiativeEsc(label) + ' ' + initiativeEsc(revision.review.scores[key]) + '/2').join(' · ')}</p>${initiativeText('Góp ý của GVCN', revision.review.comment)}` : '<p class="init-muted">Đang chờ GVCN góp ý.</p>'}
+          ${initiativeText('Phụ huynh trao đổi', revision.familyFeedback?.note)}
+          ${initiativeText('GVCN phản hồi gia đình', revision.familyFeedback?.teacherReply)}
+        </article>`;
+    }
+
+    function renderTaskFamilyExchange(task, revision, key) {
+      if (!revision.review) return '';
+      const feedback = revision.familyFeedback;
+      if (isInitiativeTeacher() && feedback && !feedback.teacherReply) {
+        return initiativeForm('task-family-reply', task.id, `<input type="hidden" name="person" value="${initiativeEsc(key)}">
+          <input type="hidden" name="revision" value="${initiativeEsc(revision.id)}">` +
+          initiativeField('note', 'Phản hồi trao đổi của phụ huynh', '', 'textarea', true, 1000) +
+          '<div>' + initiativeSubmit('Gửi phản hồi cho gia đình') + '</div>');
+      }
+      if (initiativeView().role === 'parent' && !feedback) {
+        return `<details><summary>Trao đổi với GVCN về bài này</summary>${initiativeForm('task-family-note', task.id,
+          `<input type="hidden" name="revision" value="${initiativeEsc(revision.id)}">` +
+          initiativeField('note', 'Câu hỏi hoặc ghi nhận khi cùng con xem bài', '', 'textarea', true, 1000) +
+          '<div>' + initiativeSubmit('Gửi trao đổi về bài này') + '</div>')}</details>`;
+      }
+      return '';
+    }
+
+    function digitalAnswerFields(previous = {}) {
+      return initiativeRubric.map(([key, label]) => initiativeField(key, label, previous[key], 'textarea', true, 1300)).join('');
+    }
+
+    function taskNeedsTeacher(revisions) {
+      return Boolean(revisions.length && !revisions.at(-1).review) ||
+        revisions.some(revision => revision.familyFeedback && !revision.familyFeedback.teacherReply);
+    }
+
+    function renderDigitalTasks() {
+      const data = ensureInitiative(appState);
+      const teacher = isInitiativeTeacher();
+      const who = initiativePersonKey(findPortalStudent(initiativeView().stt));
+      const tasks = initiativeSorted(data.tasks, 'created').filter(item => teacher || item.published);
+      const task = tasks.find(item => item.id === initiativeTask) || tasks[0];
+      const submissions = Object.entries(task?.submissions || {});
+      const mine = task?.submissions[who] || [];
+      const last = mine.at(-1);
+      const isOnTime = !task?.due || initiativeDate() <= task.due;
+      const canSubmit = task?.published && (last ? last.review?.revise : isOnTime);
+      return initiativeShell('Nhiệm vụ an toàn số và AI', 'Nhận diện vấn đề, chọn cách xử lí, rồi giải thích dựa trên căn cứ.', `
+        <section class="init-panel">
+          <div class="init-row init-between"><h3>Thẻ tình huống</h3><button type="button" class="init-button" onclick="jumpToDigitalHandbook()">Cẩm nang 3 Không – 3 Nên</button></div>
+          ${tasks.length ? initiativeSelect('task', 'Chọn nhiệm vụ', tasks.map(item => [item.id, item.title + (teacher && Object.values(item.submissions).some(taskNeedsTeacher) ? ' · Cần phản hồi' : '')]), task?.id, 'data-init-filter="task"') : '<p class="init-muted">Chưa có nhiệm vụ được giao.</p>'}
+          ${teacher ? `<details ${!tasks.length ? 'open' : ''}><summary>Soạn nhiệm vụ mới</summary>${initiativeForm('task', '',
+            initiativeSelect('sample', 'Điền từ thẻ mẫu (tùy chọn)', [['', 'Tự soạn'], ...digitalTaskSamples.map((item, i) => [i, item.title])], '', 'data-init-filter="sample"') +
+            initiativeField('title', 'Tên nhiệm vụ') + initiativeField('situation', 'Tình huống', '', 'textarea', true, 1800) +
+            initiativeField('instruction', 'Yêu cầu thực hiện', '', 'textarea', true, 900) + initiativeField('due', 'Hạn nộp lần đầu', '', 'date', false) +
+            '<div class="init-row">' + initiativeSubmit('Lưu nháp', 'draft', false) + initiativeSubmit('Giao nhiệm vụ', 'publish') + '</div>')}</details>` : ''}
+          ${task ? `<article class="init-item"><div class="init-row init-between"><h4>${initiativeEsc(task.title)}</h4><span class="init-status">${task.published ? 'Đã giao' : 'Bản nháp'}</span></div>
+            ${initiativeText('Tình huống', task.situation)}${initiativeText('Yêu cầu', task.instruction)}${initiativeText('Hạn nộp lần đầu', task.due && formatMeetingDate(task.due))}
+          </article>` : ''}
+          ${teacher && task ? `<details><summary>${task.published ? 'Đổi hạn nộp' : 'Chỉnh sửa và giao thẻ đang xem'}</summary>${initiativeForm('task', task.id,
+            (task.published ? '' : initiativeField('title', 'Tên nhiệm vụ', task.title) + initiativeField('situation', 'Tình huống', task.situation, 'textarea', true, 1800) +
+            initiativeField('instruction', 'Yêu cầu thực hiện', task.instruction, 'textarea', true, 900)) +
+            initiativeField('due', 'Hạn nộp lần đầu', task.due, 'date', false) + '<div class="init-row">' +
+            initiativeSubmit(task.published ? 'Lưu hạn nộp' : 'Lưu nháp', 'draft', false) + (task.published ? '' : initiativeSubmit('Giao nhiệm vụ', 'publish')) + '</div>')}</details>` : ''}
+        </section>
+        ${teacher && task?.published ? `<section class="init-panel"><h3>Sản phẩm và góp ý</h3>
+          ${initiativeMetrics([['Học sinh đã nộp', submissions.length], ['Bài đủ căn cứ chấm', submissions.filter(([, revisions]) => revisions.at(-1)?.review).length]])}
+          <p class="init-muted">Rubric trên web dùng ba tiêu chí, mỗi tiêu chí từ 0 đến 2 điểm.</p>
+          ${initiativeStudentOptions().some(([key]) => !task.submissions[key]?.length || task.submissions[key].at(-1).review?.revise) ? `<details><summary>Ghi nhận sản phẩm nộp giấy</summary>
+            ${initiativeForm('answer', task.id, initiativeSelect('person', 'Học sinh', [['', 'Chọn học sinh'], ...initiativeStudentOptions().filter(([key]) => !task.submissions[key]?.length || task.submissions[key].at(-1).review?.revise)], '', 'required') +
+            digitalAnswerFields() + '<div>' + initiativeSubmit('Lưu sản phẩm giấy') + '</div>')}</details>` : ''}
+          ${submissions.map(([key, revisions]) => {
+            const student = findInitiativeStudent(key);
+            const latest = revisions.at(-1);
+            return `<details class="init-item"><summary>${initiativeEsc(initiativeSttLabel(latest.stt))} ${initiativeEsc(student?.name || '')} · ${!latest.review ? 'Chờ góp ý' : taskNeedsTeacher(revisions) ? 'Phụ huynh chờ hồi âm' : 'Đã góp ý'}</summary>
+              ${revisions.map((revision, index) => renderDigitalRevision(revision, index) + renderTaskFamilyExchange(task, revision, key)).join('')}
+              ${student ? `<div>${initiativeButton('Mở Sổ Điểm cộng nỗ lực của học sinh', 'open-effort', key)}</div>` : ''}
+              ${!latest.review ? initiativeForm('review', task.id, `<input type="hidden" name="person" value="${initiativeEsc(key)}"><input type="hidden" name="revision" value="${initiativeEsc(latest.id)}">` +
+                initiativeRubric.map(([score, label]) => initiativeSelect(score, label, [['', 'Chọn mức'], [0, '0 · Chưa thể hiện'], [1, '1 · Đạt một phần'], [2, '2 · Đạt']], '', 'required')).join('') +
+                initiativeField('comment', 'Góp ý của GVCN', '', 'textarea', true, 900) +
+                '<label><span><input type="checkbox" name="revise" checked> Cho phép học sinh sửa và nộp lại</span></label><div>' + initiativeSubmit('Gửi góp ý') + '</div>') : ''}
+            </details>`;
+          }).join('') || '<p class="init-muted">Chưa có bài nộp.</p>'}
+        </section>` : ''}
+        ${!teacher && task?.published ? `<section class="init-panel"><h3>${initiativeView().role === 'student' ? 'Bài làm của em' : 'Bài làm của con'}</h3>
+          ${mine.map((revision, index) => renderDigitalRevision(revision, index) + renderTaskFamilyExchange(task, revision, who)).join('') || '<p class="init-muted">Chưa có bài nộp.</p>'}
+          ${canSubmit && initiativeView().role === 'student' ? initiativeForm('answer', task.id, digitalAnswerFields(last) + '<div>' +
+            initiativeSubmit(last ? 'Nộp bài đã chỉnh sửa' : 'Nộp bài') + '</div>') : ''}
+          ${!last && !isOnTime ? '<p class="init-muted">Đã hết hạn nộp lần đầu.</p>' : ''}
+        </section>` : ''}`);
+    }
+
+    const familyAgreementFields = [
+      ['study', 'Khung giờ tự học'], ['screen', 'Thời lượng và khung giờ giải trí'],
+      ['ai', 'Cách dùng AI trong học tập'], ['student', 'Việc học sinh chủ động thực hiện'],
+      ['parent', 'Việc phụ huynh hỗ trợ'], ['teacher', 'Việc GVCN theo dõi và hỗ trợ'],
+      ['reviewDate', 'Ngày dự kiến rà soát', 'date']
+    ];
+
+    const initiativeRoleNames = {teacher:'GVCN', student:'Học sinh', parent:'Phụ huynh'};
+
+    function renderAgreement(agreement) {
+      return `<article class="init-item">
+        <h4>Bản thỏa thuận ngày ${initiativeEsc(formatMeetingDate(agreement.date))}</h4>
+        ${familyAgreementFields.map(([key, label, type]) => initiativeText(label, type === 'date' ? formatMeetingDate(agreement[key]) : agreement[key])).join('')}
+        <div class="init-row">${Object.entries(initiativeRoleNames).map(([role, label]) => `<span class="init-status">${label} · ${agreement.confirmations[role] ? initiativeEsc(formatMeetingDate(agreement.confirmations[role])) : 'Chờ xác nhận'}</span>`).join('')}</div>
+        ${agreement.review ? initiativeText('Rà soát ngày ' + formatMeetingDate(agreement.review.date), agreement.review.note) : ''}
+      </article>`;
+    }
+
+    function renderFamilyCompanion() {
+      const teacher = isInitiativeTeacher();
+      const viewer = initiativeView();
+      const data = ensureInitiative(appState);
+      const options = initiativeStudentOptions();
+      const who = teacher ? (findInitiativeStudent(initiativeStudent) ? initiativeStudent : options[0]?.[0]) : initiativePersonKey(findPortalStudent(viewer.stt));
+      const family = data.families[who] || {};
+      const agreement = family.agreement;
+      const efforts = (family.efforts || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+      const completed = options.map(([key]) => data.families[key]).filter(entry => entry?.agreement && Object.keys(entry.agreement.confirmations).length === 3);
+      const monthly = initiativeSorted(family.monthly, 'month');
+      const hasThree = agreement && Object.keys(agreement.confirmations).length === 3;
+      const editingFields = familyAgreementFields.map(([key, label, type = 'text']) =>
+        initiativeField(key, label, agreement?.[key] || '', type, true, 320)).join('');
+      return initiativeShell('Đồng hành số tại gia đình', 'Thống nhất nếp tự học và ghi lại những tiến bộ cụ thể.', `
+        ${teacher ? `<section class="init-panel">
+          ${initiativeMetrics([['Gia đình có đủ 3 xác nhận', completed.length],
+            ['Đã rà soát đúng hẹn', completed.filter(entry => entry.agreement.review?.date <= entry.agreement.reviewDate).length],
+            ['Gia đình đã phản hồi', options.filter(([key]) => Object.values(data.families[key]?.monthly || {}).some(item => item.reply)).length]])}
+          ${options.length ? initiativeSelect('person', 'Chọn học sinh', options, who, 'data-init-filter="person"') : '<p class="init-muted">Chưa có hồ sơ học sinh.</p>'}
+        </section>` : ''}
+        ${who ? `<section class="init-panel"><div class="init-row init-between"><h3>Bản thỏa thuận ba bên</h3><div class="init-row">
+          ${initiativeLink('Nhiệm vụ an toàn số và AI', 'digital-tasks')}
+          ${viewer.role === 'student' ? initiativeLink('Trao đổi với GVCN', 'student-confess') : initiativeButton('Liên hệ riêng về thỏa thuận', 'open-family-thread', who)}</div></div>
+          ${agreement ? renderAgreement(agreement) : '<p class="init-muted">Gia đình chưa có bản thỏa thuận.</p>'}
+          ${agreement && !agreement.confirmations[viewer.role] ? `<div>${initiativeButton('Xác nhận với vai trò ' + initiativeRoleNames[viewer.role], 'agreement-confirm', agreement.id, true, Boolean(portalPreview))}</div>` : ''}
+          <details><summary>${agreement ? 'Đề xuất điều chỉnh thỏa thuận' : 'Soạn thỏa thuận'}</summary>
+          ${agreement ? '<p class="init-muted">Sau khi nội dung thay đổi, cả ba bên xác nhận lại phiên bản mới.</p>' : ''}
+          ${initiativeForm('agreement', who, `<input type="hidden" name="revision" value="${initiativeEsc(agreement?.id || '')}">` + editingFields +
+            '<div>' + initiativeSubmit(agreement ? 'Lưu đề xuất mới' : 'Lưu bản thỏa thuận') + '</div>')}</details>
+          ${hasThree && teacher && !agreement.review ? `<details><summary>Ghi kết quả rà soát</summary>
+            ${initiativeForm('agreement-review', agreement.id, initiativeField('note', 'Kết quả thực hiện và việc cần điều chỉnh', '', 'textarea', true, 800) +
+            '<div>' + initiativeSubmit('Lưu kết quả rà soát') + '</div>')}</details>` : ''}
+          ${family.history?.length ? `<details><summary>Các bản thỏa thuận trước (${family.history.length})</summary><div class="init-form">${family.history.slice().reverse().map(renderAgreement).join('')}</div></details>` : ''}
+        </section>
+        <section class="init-panel" id="init-effort"><div class="init-row init-between"><h3>Sổ “Điểm cộng nỗ lực” cá nhân</h3>
+          ${teacher ? initiativeLink('Sổ đầu bài', 'logbook') + initiativeLink('Điểm danh', 'attendance') : ''}</div>
+          <p class="init-muted">Các ghi nhận dùng để động viên và theo dõi tiến bộ. Kết quả rèn luyện chính thức được đánh giá riêng.</p>
+          ${teacher ? `<details><summary>Thêm một ghi nhận</summary>${initiativeForm('effort', who,
+            initiativeField('date', 'Ngày ghi nhận', initiativeDate(), 'date') +
+            initiativeField('behavior', 'Hành vi hoặc tiến bộ quan sát được', '', 'textarea', true, 700) +
+            initiativeField('source', 'Nguồn xác nhận', '', 'text', true, 200) +
+            initiativeField('next', 'Việc theo dõi tiếp', '', 'textarea', true, 700) +
+            '<div>' + initiativeSubmit('Lưu ghi nhận') + '</div>')}</details>` : ''}
+          ${efforts.map(item => `<article class="init-item"><h4>${initiativeEsc(formatMeetingDate(item.date))}</h4>
+            ${initiativeText('Tiến bộ', item.behavior)}${initiativeText('Nguồn xác nhận', item.source)}${initiativeText('Theo dõi tiếp', item.next)}
+          </article>`).join('') || '<p class="init-muted">Chưa có ghi nhận tiến bộ.</p>'}
+        </section>
+        <section class="init-panel"><h3>Phản hồi tiến bộ theo tháng</h3>
+          ${teacher ? `<details><summary>Soạn phản hồi tháng gửi gia đình</summary>${initiativeForm('monthly', who,
+            initiativeField('month', 'Tháng', initiativeDate().slice(0, 7), 'month') +
+            initiativeField('note', 'Tiến bộ đã thấy và gợi ý cho gia đình', '', 'textarea', true, 1000) +
+            '<div>' + initiativeSubmit('Lưu phản hồi cho gia đình') + '</div>')}</details>` : ''}
+          ${monthly.map(item => `<article class="init-item"><h4>Tháng ${initiativeEsc(item.month.split('-').reverse().join('/'))}</h4>
+            ${initiativeText('GVCN nhận xét', item.note)}${initiativeText('Gia đình phản hồi', item.reply)}
+            ${viewer.role === 'parent' && !item.reply ? initiativeForm('monthly-reply', item.month,
+              initiativeField('reply', 'Phản hồi về việc thực hiện tại nhà', '', 'textarea', true, 1000) +
+              '<div>' + initiativeSubmit('Gửi phản hồi') + '</div>') : ''}
+          </article>`).join('') || '<p class="init-muted">Chưa có phản hồi theo tháng.</p>'}
+        </section>` : ''}`);
+    }
+
+    function formInitiativeValues(form) {
+      return Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+    }
+
+    function initiativeFamily(data, key) {
+      return data.families[key] ||= {agreement:null, history:[], efforts:[], monthly:{}};
+    }
+
+    function initiativeFamilyKey(cls, actorKey) {
+      if (!isInitiativeTeacher()) return actorKey;
+      return cls.students.some(student => initiativePersonKey(student) === initiativeStudent)
+        ? initiativeStudent : initiativePersonKey(cls.students[0]);
+    }
+
+    const initiativeFormHandlers = {
+      bulletin(data, cls, actor, week, values, intent) {
+        requireInitiative(isInitiativeTeacher());
+        requireInitiative(Number.isInteger(Number(week)) && Number(week) >= 1 && Number(week) <= 35);
+        const entry = data.bulletins[week] ||= {};
+        if (intent === 'publish') {
+          requireInitiative(bulletinFields.every(([name]) => values[name]), 'Điền đủ tiêu đề, 3 điểm sáng, 2 lưu ý và 1 câu hỏi trước khi đăng.');
+          const unchanged = bulletinFields.every(([name]) => entry.published?.[name] === values[name]);
+          if (!unchanged) entry.published = {...values, id:initiativeId(), date:initiativeDate(), acks:{}};
+          delete entry.draft;
+          return;
+        }
+        entry.draft = values;
+      },
+      spotlight(data, cls, actor, week, values) {
+        requireInitiative(session.role === 'student' && actor && values.note);
+        requireInitiative(Number.isInteger(Number(week)) && Number(week) >= 1 && Number(week) <= 35);
+        (data.spotlights[week] ||= []).unshift({id:initiativeId(), person:actor, stt:session.stt, note:values.note, date:initiativeDate()});
+      },
+      message(data, cls, actor, key, values) {
+        requireInitiative(values.message, 'Hãy nhập nội dung tin nhắn.');
+        requireInitiative(session.role === 'parent' ? actor === key : isInitiativeTeacher() &&
+          cls.students.some(student => initiativePersonKey(student) === key));
+        (data.threads[key] ||= []).push({role:session.role, text:values.message, date:initiativeDate()});
+      },
+      period(data, cls, actor, id, values) {
+        requireInitiative(isInitiativeTeacher());
+        requireInitiative(values.title && values.start && values.end >= values.start, 'Kiểm tra tên đợt và khoảng ngày mở phiếu.');
+        const existing = id && data.periods[id];
+        requireInitiative(!id || existing);
+        const key = id || initiativeId();
+        data.periods[key] = {...existing, ...values, id:key, responses:existing?.responses || {}};
+        initiativePeriod = key;
+      },
+      listening(data, cls, actor, id, values) {
+        const period = data.periods[id];
+        const teacher = isInitiativeTeacher();
+        requireInitiative(period && (teacher || (session.role === 'student' && initiativeIsOpen(period))), 'Đợt này đã kết thúc hoặc chưa mở.');
+        const key = teacher ? values.person : actor;
+        const student = cls.students.find(item => initiativePersonKey(item) === key);
+        requireInitiative(student && !period.responses[key], 'Học sinh đã gửi phiếu hoặc hồ sơ đã thay đổi.');
+        requireInitiative(listeningQuestions.every(([name, , choices]) => choices.includes(values[name])), 'Hãy trả lời đủ bốn câu hỏi.');
+        const answers = Object.fromEntries(listeningQuestions.map(([name]) => [name, values[name]]));
+        period.responses[key] = {stt:student.stt, answers, note:values.note, source:teacher ? 'paper' : 'web', date:initiativeDate()};
+      },
+      follow(data, cls, actor, id, values) {
+        requireInitiative(isInitiativeTeacher());
+        const response = data.periods[id]?.responses[values.person];
+        requireInitiative(response && values.action && values.due, 'Hãy nhập việc hỗ trợ và ngày kiểm tra lại.');
+        const checked = values.result ? (response.follow?.checked || initiativeDate()) : '';
+        response.follow = {action:values.action, due:values.due, result:values.result, checked};
+      },
+      task(data, cls, actor, id, values, intent) {
+        requireInitiative(isInitiativeTeacher());
+        const existing = id && data.tasks[id];
+        requireInitiative(!id || existing);
+        const key = id || initiativeId();
+        if (existing?.published) {
+          existing.due = values.due;
+        } else {
+          requireInitiative(values.title && values.situation && values.instruction, 'Hãy điền đủ nội dung thẻ nhiệm vụ.');
+          const {title, situation, instruction, due} = values;
+          data.tasks[key] = {id:key, title, situation, instruction, due, created:existing?.created || new Date().toISOString(), published:intent === 'publish', submissions:{}};
+        }
+        initiativeTask = key;
+      },
+      answer(data, cls, actor, id, values) {
+        const task = data.tasks[id];
+        const teacher = isInitiativeTeacher();
+        requireInitiative(task?.published && (teacher || session.role === 'student'));
+        const key = teacher ? values.person : actor;
+        const student = cls.students.find(item => initiativePersonKey(item) === key);
+        const history = task.submissions[key] ||= [];
+        const last = history.at(-1);
+        requireInitiative(student && (last ? last.review?.revise : teacher || !task.due || initiativeDate() <= task.due), 'Bài đang chờ góp ý hoặc đã hết thời gian nộp.');
+        requireInitiative(initiativeRubric.every(([name]) => values[name]), 'Hãy điền đủ ba phần của bài làm.');
+        const {identify, respond, justify} = values;
+        history.push({id:initiativeId(), stt:student.stt, identify, respond, justify, source:teacher ? 'paper' : 'web', date:initiativeDate()});
+      },
+      review(data, cls, actor, id, values) {
+        requireInitiative(isInitiativeTeacher());
+        const latest = data.tasks[id]?.submissions[values.person]?.at(-1);
+        requireInitiative(latest?.id === values.revision && !latest.review);
+        requireInitiative(values.comment && initiativeRubric.every(([key]) => ['0','1','2'].includes(values[key])), 'Hãy chọn đủ mức rubric và nhập góp ý.');
+        const scores = Object.fromEntries(initiativeRubric.map(([key]) => [key, Number(values[key])]));
+        latest.review = {scores, comment:values.comment, revise:values.revise === 'on', date:initiativeDate()};
+      },
+      'task-family-note'(data, cls, actor, id, values) {
+        requireInitiative(session.role === 'parent');
+        const task = data.tasks[id];
+        const revision = task?.submissions[actor]?.find(item => item.id === values.revision);
+        requireInitiative(task?.published && revision?.review && !revision.familyFeedback);
+        requireInitiative(values.note && values.note.length <= 1000, 'Hãy nhập trao đổi từ 1 đến 1000 ký tự.');
+        revision.familyFeedback = {note:values.note, date:initiativeDate()};
+      },
+      'task-family-reply'(data, cls, actor, id, values) {
+        requireInitiative(isInitiativeTeacher());
+        const revision = data.tasks[id]?.submissions[values.person]?.find(item => item.id === values.revision);
+        requireInitiative(revision?.familyFeedback && !revision.familyFeedback.teacherReply);
+        requireInitiative(values.note && values.note.length <= 1000, 'Hãy nhập phản hồi từ 1 đến 1000 ký tự.');
+        revision.familyFeedback.teacherReply = values.note;
+        revision.familyFeedback.replyDate = initiativeDate();
+      },
+      agreement(data, cls, actor, who, values) {
+        requireInitiative(initiativeFamilyKey(cls, actor) === who);
+        requireInitiative(familyAgreementFields.every(([key]) => values[key]), 'Hãy điền đủ các phần của thỏa thuận.');
+        const family = initiativeFamily(data, who);
+        const previous = family.agreement;
+        requireInitiative((previous?.id || '') === values.revision);
+        if (previous && familyAgreementFields.every(([key]) => previous[key] === values[key])) {
+          throw new Error('Nội dung thỏa thuận vẫn như bản đang xem.');
+        }
+        const fields = Object.fromEntries(familyAgreementFields.map(([key]) => [key, values[key]]));
+        if (previous) family.history.push(previous);
+        family.agreement = {...fields, id:initiativeId(), date:initiativeDate(), confirmations:{}};
+      },
+      'agreement-review'(data, cls, actor, id, values) {
+        requireInitiative(isInitiativeTeacher());
+        const agreement = data.families[initiativeFamilyKey(cls, actor)]?.agreement;
+        requireInitiative(agreement?.id === id && Object.keys(agreement.confirmations).length === 3 && !agreement.review);
+        requireInitiative(values.note, 'Hãy nhập kết quả rà soát.');
+        agreement.review = {note:values.note, date:initiativeDate()};
+      },
+      effort(data, cls, actor, who, values) {
+        requireInitiative(isInitiativeTeacher() && initiativeFamilyKey(cls, actor) === who);
+        requireInitiative(values.date && values.behavior && values.source && values.next, 'Hãy nhập đủ thông tin ghi nhận.');
+        initiativeFamily(data, who).efforts.push(values);
+      },
+      monthly(data, cls, actor, who, values) {
+        requireInitiative(isInitiativeTeacher() && initiativeFamilyKey(cls, actor) === who);
+        requireInitiative(/^\d{4}-\d{2}$/.test(values.month) && values.note, 'Hãy chọn tháng và nhập nhận xét.');
+        const monthly = initiativeFamily(data, who).monthly;
+        requireInitiative(!monthly[values.month], 'Tháng này đã có nhận xét. Hãy chọn tháng khác.');
+        monthly[values.month] = {month:values.month, note:values.note, date:initiativeDate()};
+      },
+      'monthly-reply'(data, cls, actor, month, values) {
+        requireInitiative(session.role === 'parent');
+        const item = data.families[actor]?.monthly[month];
+        requireInitiative(item && !item.reply && values.reply, 'Tháng này đã phản hồi hoặc nội dung đang để trống.');
+        item.reply = values.reply;
+        item.replyDate = initiativeDate();
+      }
+    };
+
+    const initiativeSaveMessages = {
+      bulletin:'Đã lưu bản tin.', spotlight:'Đã gửi đề cử cho GVCN.', message:'Đã lưu tin nhắn.', period:'Đã lưu đợt lắng nghe.',
+      listening:'Đã lưu phiếu lắng nghe.', follow:'Đã lưu nhật ký hỗ trợ.', task:'Đã lưu thẻ nhiệm vụ.',
+      answer:'Đã lưu bài làm.', review:'Đã gửi góp ý.', 'task-family-note':'Đã lưu trao đổi của phụ huynh.',
+      'task-family-reply':'Đã lưu phản hồi cho gia đình.', agreement:'Đã lưu bản thỏa thuận.',
+      'agreement-review':'Đã ghi kết quả rà soát.', effort:'Đã ghi nhận nỗ lực.',
+      monthly:'Đã lưu nhận xét tháng.', 'monthly-reply':'Đã lưu phản hồi của gia đình.'
+    };
+
+    function handleInitiativeSubmit(event) {
+      const form = event.target.closest('form[data-init-form]');
+      if (!form || !session || portalPreview) return;
+      event.preventDefault();
+      const action = form.dataset.initForm;
+      const values = formInitiativeValues(form);
+      const button = event.submitter;
+      const intent = button?.value;
+      if (form.dataset.saving) return;
+      form.dataset.saving = 'true';
+      if (button) button.disabled = true;
+      updateInitiative((data, cls, actor) => initiativeFormHandlers[action](data, cls, actor, form.dataset.key, values, intent),
+        initiativeSaveMessages[action]).finally(() => {
+        delete form.dataset.saving;
+        if (button) button.disabled = false;
+      });
+    }
+
+    function handleInitiativeChange(event) {
+      const filter = event.target.dataset.initFilter;
+      if (!filter) return;
+      const {value} = event.target;
+      if (filter === 'sample') {
+        const sample = value && digitalTaskSamples[value];
+        if (sample) for (const [key, text] of Object.entries(sample)) event.target.form.elements[key].value = text;
+        return;
+      }
+      if (filter === 'week') selectedPlanWeek = Number(value);
+      if (filter === 'period') initiativePeriod = value;
+      if (filter === 'task') initiativeTask = value;
+      if (filter === 'person') initiativeStudent = value;
+      syncInitiatives();
+      renderApp();
+    }
+
+    function copyListeningPrompt(id) {
+      if (!isInitiativeTeacher()) return;
+      const responses = Object.values(ensureInitiative(appState).periods[id]?.responses || {});
+      const groups = listeningQuestions[0][2].filter(topic => topic !== 'Khác' && topic !== 'Hiện em ổn')
+        .map(topic => [topic, responses.filter(item => item.answers.topic === topic).length])
+        .filter(([, count]) => count >= 5);
+      if (!groups.length) return showToast('Đợt này chưa có nhóm chủ đề đủ 5 phiếu để chép cho AI.', 'info');
+      const prompt = ['Dựa vào số liệu gộp bên dưới, viết tối đa 3 nhận xét mô tả xu hướng và 2 câu hỏi mở dùng chung trong lớp. Không suy đoán nguyên nhân, không suy ra danh tính hoặc tỷ lệ từ các nhóm đã lược bỏ.',
+        ...groups.map(([topic, count]) => `${topic}: ${count} lượt`)].join('\n');
+      copyTextFallback(prompt, 'Đã chép số liệu gộp và câu lệnh.');
+    }
+
+    function handleInitiativeClick(event) {
+      const button = event.target.closest('[data-init-action]');
+      if (!button || !session) return;
+      const {initAction:action, key} = button.dataset;
+      if (action === 'open-family-thread' && ['teacher', 'parent'].includes(initiativeView().role)) {
+        if (isInitiativeTeacher() && findInitiativeStudent(key)) initiativeStudent = key;
+        switchTab('info-station');
+        document.getElementById('init-private')?.scrollIntoView({block:'start'});
+        return;
+      }
+      if (action === 'open-effort' && isInitiativeTeacher() && findInitiativeStudent(key)) {
+        initiativeStudent = key;
+        switchTab('family-companion');
+        document.getElementById('init-effort')?.scrollIntoView({block:'start'});
+        return;
+      }
+      if (action === 'bulletin-image') return downloadBulletinImage(key);
+      if (action === 'listening-prompt') return copyListeningPrompt(key);
+      if (action === 'spotlight-copy' && isInitiativeTeacher()) {
+        const item = ensureInitiative(appState).spotlights[selectedPlanWeek]?.find(record => record.id === key);
+        if (item) copyTextFallback(item.note, 'Đã chép nội dung đề cử để GVCN biên tập.');
+        return;
+      }
+      if (action === 'bulletin-prompt' && isInitiativeTeacher()) {
+        return copyTextFallback('Từ ghi chú hoạt động chung cuối tuần dưới đây, soạn một bản tin ngắn cho phụ huynh lớp 8. Gồm tiêu đề, đúng 3 điểm sáng, 2 việc cần lưu ý tuần tới và 1 câu hỏi để cha mẹ trò chuyện với con. Giữ đúng ngày giờ, không bịa chi tiết và dùng lời văn tích cực.\n\nGhi chú hoạt động chung (đã lược thông tin cá nhân): [Dán vào đây]', 'Đã chép mẫu câu lệnh biên tập.');
+      }
+      if (action === 'bulletin-ack' && session.role === 'parent' && !portalPreview) {
+        const [week, version] = key.split('|');
+        return updateInitiative((data, cls, actor) => {
+          const bulletin = data.bulletins[week]?.published;
+          requireInitiative(bulletin && bulletin.id === version, 'Bản tin đã thay đổi. Hãy tải lại trước khi xác nhận.');
+          bulletin.acks[actor] ||= initiativeDate();
+        }, 'Đã xác nhận xem bản tin.');
+      }
+      if (action === 'agreement-confirm' && !portalPreview) {
+        return updateInitiative((data, cls, actor) => {
+          const agreement = data.families[initiativeFamilyKey(cls, actor)]?.agreement;
+          requireInitiative(agreement?.id === key, 'Nội dung thỏa thuận đã thay đổi. Hãy tải lại để đọc bản mới.');
+          agreement.confirmations[session.role] ||= initiativeDate();
+        }, 'Đã xác nhận bản thỏa thuận.');
+      }
+    }
+
+    const initiativeMain = document.getElementById('main-view');
+    initiativeMain.addEventListener('submit', handleInitiativeSubmit);
+    initiativeMain.addEventListener('change', handleInitiativeChange);
+    initiativeMain.addEventListener('click', handleInitiativeClick);
+
+    function renderInitiativeTab(tab) {
+      return ({
+        'initiative-home':renderInitiativeHome, 'info-station':renderInfoStation,
+        'listening-station':renderListeningStation, 'digital-tasks':renderDigitalTasks,
+        'family-companion':renderFamilyCompanion
+      })[tab]?.();
+    }
+
+    // Khởi chạy ở chế độ Online (hiện màn hình Đăng nhập trước & đồng bộ Supabase)
+    loadStore();
+    applyTheme();
+    renderLoginGate();
+    loadStoreFromSupabase(false);
+    startSupabaseRealtime();
   </script>
 </body>
 </html>
