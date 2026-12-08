@@ -6,7 +6,6 @@
   <title>EduConnect AI (Online) • Lớp 8A3 – Trường THCS &amp; THPT Chi Lăng</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -370,7 +369,7 @@
       <!-- Online Action Bar -->
       <div class="flex items-center gap-1.5 flex-wrap">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Online
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Lưu trong trình duyệt
         </span>
         <button onclick="refreshOnlineView()" class="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 text-xs font-extrabold transition-all">
           🔄 Cập nhật
@@ -860,13 +859,7 @@
       teamLeaderWeek = appState.currentWeek || 1;
     }
 
-    // =========================================================================
-    // KẾT NỐI CƠ SỞ DỮ LIỆU ONLINE SUPABASE (ĐỒNG BỘ ĐA THIẾT BỊ REALTIME)
-    // =========================================================================
-    const SUPABASE_URL = 'https://npaqcvomvqlfyaenznik.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_vdbaSXAV3J5OBt4L_CtT5A_ALH9v9CS';
-    const sbClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-    let isSyncingFromCloud = false;
+    let lastSharedSnapshot = '';
 
     function loadStore() {
       try {
@@ -880,334 +873,85 @@
         }
       } catch (e) {}
       syncActiveClassRef();
+      lastSharedSnapshot = JSON.stringify(rootStore);
     }
 
-    async function loadStoreFromSupabase(silent = false) {
-      if (!sbClient) return;
+    function mergeSharedRecord(previous, edited, latest, key = '') {
+      if (Object.is(previous, edited) || JSON.stringify(previous) === JSON.stringify(edited)) return latest;
+      const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
+      if (isRecord(previous) && isRecord(edited) && isRecord(latest)) {
+        return Object.fromEntries([...new Set([...Object.keys(latest), ...Object.keys(edited), ...Object.keys(previous)])]
+          .map(name => [name, mergeSharedRecord(previous[name], edited[name], latest[name], name)])
+          .filter(([, value]) => value !== undefined));
+      }
+      const identity = ['students', 'accounts'].includes(key) ? 'stt' : 'id';
+      const hasIdentities = list => Array.isArray(list) && list.every(item => isRecord(item) && item[identity] != null);
+      if (hasIdentities(previous) && hasIdentities(edited) && hasIdentities(latest)) {
+        const map = list => new Map(list.map(item => [String(item[identity]), item]));
+        const before = map(previous), local = map(edited), stored = map(latest);
+        const order = [...new Set([...local.keys(), ...stored.keys()])];
+        return order.map(id => {
+          const old = before.get(id);
+          const draft = local.get(id);
+          const current = stored.get(id);
+          if (old && (!draft || !current)) return undefined;
+          return mergeSharedRecord(old, draft, current);
+        }).filter(Boolean);
+      }
+      return edited;
+    }
+
+    function adoptSharedStore(store) {
+      const currentClass = appState.id;
+      const next = store.classes.find(cls => cls.id === currentClass);
+      const viewer = session && session.role !== 'teacher' ? findPortalStudent(session.stt) : null;
+      const savedViewer = viewer && next?.students.find(student => Number(student.stt) === Number(viewer.stt));
+      rootStore = store;
+      rootStore.classes.forEach(ensureClassShape);
+      appState = next || rootStore.classes.find(cls => cls.id === rootStore.activeClassId) || rootStore.classes[0];
+      syncClassWeek();
+      lastSharedSnapshot = JSON.stringify(rootStore);
+      if (session && (!next || (session.role !== 'teacher' &&
+          (!savedViewer || initiativePersonKey(savedViewer) !== initiativePersonKey(viewer))))) {
+        logoutOnline();
+        return false;
+      }
+      return true;
+    }
+
+    function readSharedStore() {
       try {
-        const [
-          { data: settings },
-          { data: classesData, error: clsErr },
-          { data: studentsData },
-          { data: attendanceData },
-          { data: leaveData },
-          { data: confessionsData },
-          { data: activitiesData }
-        ] = await Promise.all([
-          sbClient.from('app_settings').select('*').eq('id', 'global').maybeSingle(),
-          sbClient.from('classes').select('*'),
-          sbClient.from('students').select('*').order('stt', { ascending: true }),
-          sbClient.from('attendance').select('*'),
-          sbClient.from('leave_requests').select('*').order('created_at', { ascending: false }),
-          sbClient.from('confessions').select('*').order('created_at', { ascending: false }),
-          sbClient.from('activities').select('*').order('created_at', { ascending: false })
-        ]);
-
-        if (clsErr) throw clsErr;
-
-        if (!classesData || classesData.length === 0) {
-          await syncAllClassesToSupabase();
-          return;
-        }
-
-        const prevActiveId = rootStore.activeClassId;
-        if (settings) {
-          rootStore.activeClassId = settings.active_class_id || rootStore.activeClassId;
-          rootStore.teacherPin = settings.teacher_pin || rootStore.teacherPin;
-          rootStore.bgTheme = settings.bg_theme || rootStore.bgTheme;
-          rootStore.schoolSlides = Array.isArray(settings.school_slides) ? settings.school_slides : [];
-        }
-
-        const rebuiltClasses = classesData.map(cls => {
-          const clsId = cls.id;
-          const extra = cls.initiative && typeof cls.initiative === 'object' ? cls.initiative : {};
-          const clsStudents = (studentsData || []).filter(s => s.class_id === clsId).map(s => ({
-            stt: Number(s.stt),
-            name: s.name,
-            gender: s.gender || 'Nam',
-            parentName: s.parent_name || '',
-            phone: s.parent_phone || '',
-            group: Number(s.team) || getDefaultGroup8A3(Number(s.stt)),
-            isTeamLeader: s.role === 'Tổ trưởng' || TEAM_LEADERS_8A3.has(Number(s.stt)),
-            scores: s.scores || {},
-            ...(s.badges && typeof s.badges === 'object' && !Array.isArray(s.badges) ? s.badges : {}),
-            points: Number(s.points ?? 0),
-            latestTeacherComment: s.notes || ''
-          }));
-
-          const accounts = (studentsData || []).filter(s => s.class_id === clsId).map(s => ({
-            stt: Number(s.stt),
-            name: s.name,
-            studentCode: s.hs_code || ('HS' + String(s.stt).padStart(2, '0')),
-            parentCode: s.ph_code || ('PH' + String(s.stt).padStart(2, '0'))
-          }));
-
-          const attendanceByDate = {};
-          (attendanceData || []).filter(a => a.class_id === clsId).forEach(a => {
-            attendanceByDate[a.date_key] = a.records || {};
-          });
-
-          const leaveRequests = (leaveData || []).filter(l => l.class_id === clsId).map(l => ({
-            id: l.id,
-            stt: Number(l.student_stt),
-            studentName: l.student_name,
-            date: l.leave_date,
-            reason: l.reason,
-            status: l.status || 'pending',
-            createdAt: l.created_at
-          }));
-
-          const confessions = (confessionsData || []).filter(c => c.class_id === clsId).map(c => ({
-            id: c.id,
-            stt: Number(c.sender_stt),
-            isAnonymous: c.is_anonymous !== false,
-            title: c.category || 'Tâm sự',
-            content: c.content,
-            reply: c.teacher_reply || '',
-            replyDate: c.replied_at ? new Date(c.replied_at).toLocaleDateString('vi-VN') : '',
-            date: c.created_at ? new Date(c.created_at).toLocaleDateString('vi-VN') : TODAY_LABEL
-          }));
-
-          const activities = (activitiesData || []).filter(a => a.class_id === clsId && a.post_type === 'activity').map(a => {
-            const meta = Array.isArray(a.comments) && a.comments[0] ? a.comments[0] : {};
-            return {
-              id: a.id,
-              title: a.title,
-              desc: a.content || '',
-              category: meta.category || 'Sinh hoạt lớp & Ngoại khóa',
-              image: Array.isArray(a.image_urls) ? (a.image_urls[0] || '') : '',
-              author: a.author || 'GVCN',
-              authorStt: meta.authorStt || 0,
-              status: meta.status || 'approved',
-              date: meta.date || TODAY_LABEL
-            };
-          });
-
-          const blogPosts = (activitiesData || []).filter(a => a.class_id === clsId && a.post_type === 'blog').map(a => ({
-            id: a.id,
-            title: a.title,
-            content: a.content || '',
-            author: a.author || 'GVCN',
-            date: a.created_at ? new Date(a.created_at).toLocaleDateString('vi-VN') : TODAY_LABEL
-          }));
-
-          return ensureClassShape({
-            id: cls.id,
-            className: cls.name,
-            schoolName: extra._schoolName || 'Trường THCS & THPT Chi Lăng',
-            schoolYear: cls.school_year || '2026–2027',
-            semester: extra._semester || 'Học kỳ I',
-            currentWeek: cls.current_week || 13,
-            teacherName: extra._teacherName || 'Lê Diệu Ngọc',
-            students: clsStudents,
-            accounts,
-            weeks: cls.weeks || [],
-            weeklyPlans: cls.weekly_plans || {},
-            teamWeeklyPoints: cls.team_weekly_points || {},
-            teamWeeklySubmissions: extra._teamWeeklySubmissions || {},
-            gradeBatches: cls.grade_batches || [],
-            attendanceByDate,
-            seatingPlan: cls.seating_plan || Array(48).fill(null),
-            contactLogs: extra._contactLogs || [],
-            logbookEntries: extra._logbookEntries || [],
-            meetingInfo: extra._meetingInfo || { title: '', date: '', notes: '' },
-            announcements: extra._announcements || [],
-            messages: extra._messages || [],
-            leaveRequests,
-            confessions,
-            activities,
-            blogPosts,
-            initiative: extra._initiativeData || {}
-          });
-        });
-
-        rootStore.classes = rebuiltClasses;
-        if (session && rebuiltClasses.some(c => c.id === prevActiveId)) {
-          rootStore.activeClassId = prevActiveId;
-        }
-        syncActiveClassRef();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore));
-        applyTheme();
-        if (session) renderApp();
-        else renderLoginGate();
-        if (!silent) console.log('✅ Đã đồng bộ dữ liệu từ Supabase!');
-      } catch (err) {
-        console.error('❌ Lỗi tải dữ liệu Supabase:', err);
-      }
-    }
-
-    async function syncClassToSupabase(targetCls = appState) {
-      if (!sbClient || !targetCls) return;
-      isSyncingFromCloud = true;
-      try {
-        await sbClient.from('app_settings').upsert({
-          id: 'global',
-          active_class_id: rootStore.activeClassId,
-          teacher_pin: rootStore.teacherPin || '8888',
-          bg_theme: rootStore.bgTheme || 'jacaranda',
-          school_slides: rootStore.schoolSlides || [],
-          updated_at: new Date().toISOString()
-        });
-
-        await sbClient.from('classes').upsert({
-          id: targetCls.id,
-          name: targetCls.className,
-          school_year: targetCls.schoolYear || '2026–2027',
-          current_week: Number(targetCls.currentWeek) || 13,
-          weeks: targetCls.weeks || [],
-          seating_plan: targetCls.seatingPlan || Array(48).fill(null),
-          weekly_plans: targetCls.weeklyPlans || {},
-          team_weekly_points: targetCls.teamWeeklyPoints || {},
-          grade_batches: targetCls.gradeBatches || [],
-          initiative: {
-            _schoolName: targetCls.schoolName,
-            _semester: targetCls.semester,
-            _teacherName: targetCls.teacherName,
-            _teamWeeklySubmissions: targetCls.teamWeeklySubmissions || {},
-            _contactLogs: targetCls.contactLogs || [],
-            _logbookEntries: targetCls.logbookEntries || [],
-            _meetingInfo: targetCls.meetingInfo || { title: '', date: '', notes: '' },
-            _announcements: targetCls.announcements || [],
-            _messages: targetCls.messages || [],
-            _initiativeData: targetCls.initiative || {}
-          },
-          updated_at: new Date().toISOString()
-        });
-
-        if (Array.isArray(targetCls.students) && targetCls.students.length) {
-          const studentRows = targetCls.students.map(s => {
-            const acc = (targetCls.accounts || []).find(a => Number(a.stt) === Number(s.stt)) || {};
-            return {
-              class_id: targetCls.id,
-              stt: Number(s.stt),
-              name: s.name,
-              team: Number(s.group) || 1,
-              role: s.isTeamLeader ? 'Tổ trưởng' : 'Thành viên',
-              gender: s.gender || '',
-              parent_name: s.parentName || '',
-              parent_phone: s.phone || '',
-              hs_code: acc.studentCode || ('HS' + String(s.stt).padStart(2, '0')),
-              ph_code: acc.parentCode || ('PH' + String(s.stt).padStart(2, '0')),
-              points: Number(s.points ?? 0),
-              scores: s.scores || {},
-              badges: {
-                avgScore: s.avgScore,
-                academicLevel: s.academicLevel,
-                absences: s.absences || { totalP: 0, totalK: 0, totalM: 0 },
-                todayStatus: s.todayStatus || '',
-                behaviorLogs: s.behaviorLogs || [],
-                meetingAttended: !!s.meetingAttended,
-                latestMood: s.latestMood || { id: '', emoji: '', label: 'Chưa check-in', status: 'neutral', note: '' }
-              },
-              notes: s.latestTeacherComment || '',
-              updated_at: new Date().toISOString()
-            };
-          });
-          await sbClient.from('students').upsert(studentRows, { onConflict: 'class_id,stt' });
-        }
-
-        if (targetCls.attendanceByDate) {
-          const attRows = Object.entries(targetCls.attendanceByDate).map(([dateKey, records]) => ({
-            class_id: targetCls.id,
-            date_key: dateKey,
-            records: records || {},
-            updated_at: new Date().toISOString()
-          }));
-          if (attRows.length) {
-            await sbClient.from('attendance').upsert(attRows, { onConflict: 'class_id,date_key' });
-          }
-        }
-
-        await sbClient.from('leave_requests').delete().eq('class_id', targetCls.id);
-        if (Array.isArray(targetCls.leaveRequests) && targetCls.leaveRequests.length) {
-          await sbClient.from('leave_requests').insert(targetCls.leaveRequests.map(l => ({
-            class_id: targetCls.id,
-            student_stt: Number(l.stt) || 0,
-            student_name: l.studentName || '',
-            leave_date: l.date || TODAY_LABEL,
-            reason: l.reason || '',
-            status: l.status || 'pending'
-          })));
-        }
-
-        await sbClient.from('confessions').delete().eq('class_id', targetCls.id);
-        if (Array.isArray(targetCls.confessions) && targetCls.confessions.length) {
-          await sbClient.from('confessions').insert(targetCls.confessions.map(c => ({
-            class_id: targetCls.id,
-            sender_stt: Number(c.stt) || 0,
-            sender_name: c.isAnonymous ? 'Ẩn danh' : (findPortalStudent(c.stt)?.name || ''),
-            is_anonymous: c.isAnonymous !== false,
-            category: c.title || 'Tâm sự',
-            content: c.content || '',
-            teacher_reply: c.reply || null,
-            replied_at: c.reply ? new Date().toISOString() : null
-          })));
-        }
-
-        await sbClient.from('activities').delete().eq('class_id', targetCls.id);
-        const combinedPosts = [
-          ...(targetCls.activities || []).map(a => ({
-            class_id: targetCls.id,
-            post_type: 'activity',
-            title: a.title || '',
-            content: a.desc || '',
-            author: a.author || 'GVCN',
-            image_urls: a.image ? [a.image] : [],
-            comments: [{ category: a.category, authorStt: a.authorStt || 0, status: a.status || 'approved', date: a.date || TODAY_LABEL }]
-          })),
-          ...(targetCls.blogPosts || []).map(b => ({
-            class_id: targetCls.id,
-            post_type: 'blog',
-            title: b.title || '',
-            content: b.content || '',
-            author: b.author || 'GVCN',
-            image_urls: [],
-            comments: []
-          }))
-        ];
-        if (combinedPosts.length) {
-          await sbClient.from('activities').insert(combinedPosts);
-        }
-      } catch (err) {
-        console.error('❌ Lỗi đồng bộ lên Supabase:', err);
-      } finally {
-        setTimeout(() => { isSyncingFromCloud = false; }, 600);
-      }
-    }
-
-    async function syncAllClassesToSupabase() {
-      for (const cls of rootStore.classes) {
-        await syncClassToSupabase(cls);
-      }
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const store = raw && JSON.parse(raw);
+        if (store?.classes?.length) return adoptSharedStore(store);
+      } catch {}
+      return true;
     }
 
     function saveStore(msg, keepStoredChanges = true) {
       if (portalPreview) return false;
       try {
-        if (keepStoredChanges) {
-          syncInitiatives();
-          syncStoredConfessions();
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const edited = JSON.parse(JSON.stringify(rootStore));
+        const latest = keepStoredChanges && raw ? JSON.parse(raw) : null;
+        const next = latest && lastSharedSnapshot ? mergeSharedRecord(JSON.parse(lastSharedSnapshot), edited, latest) : edited;
+        if (latest) {
+          const transactional = ['weeks','teamWeeklyPoints','teamWeeklySubmissions','confessions','initiative','leaveRequests','activities','blogPosts'];
+          for (const cls of next.classes) {
+            const stored = latest.classes.find(item => item.id === cls.id);
+            if (!stored) continue;
+            for (const key of transactional) if (stored[key] !== undefined) cls[key] = stored[key];
+          }
         }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(rootStore));
-        syncClassToSupabase(appState);
+        if (!next?.classes?.length) throw new Error('Không có lớp để lưu.');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        adoptSharedStore(next);
       } catch (error) {
         showToast('Không lưu được dữ liệu trong trình duyệt này.', 'error');
         return false;
       }
       if (msg) showToast(msg, 'success');
       return true;
-    }
-
-    let realtimeTimer = null;
-    function startSupabaseRealtime() {
-      if (!sbClient) return;
-      sbClient.channel('educonnect-8a3-sync')
-        .on('postgres_changes', { event: '*', schema: 'public' }, () => {
-          if (isSyncingFromCloud) return;
-          clearTimeout(realtimeTimer);
-          realtimeTimer = setTimeout(() => loadStoreFromSupabase(true), 500);
-        })
-        .subscribe();
     }
 
     // Session & UI State
@@ -1437,7 +1181,7 @@
             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-600 via-violet-600 to-rose-500 text-white flex items-center justify-center font-extrabold text-sm shadow-md shrink-0 px-1 text-center">${escapeHtml(appState.className)}</div>
             <div class="min-w-0">
               <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> CHẾ ĐỘ ONLINE • ${escapeHtml(appState.schoolYear)}
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> DỮ LIỆU TRÌNH DUYỆT • ${escapeHtml(appState.schoolYear)}
               </div>
               <h1 class="text-lg font-extrabold text-slate-900 mt-0.5 truncate">EduConnect AI • Lớp ${escapeHtml(appState.className)}</h1>
               <p class="text-[11px] text-slate-500 truncate">${escapeHtml(appState.schoolName)} • GVCN: ${escapeHtml(appState.teacherName)}</p>
@@ -1477,7 +1221,7 @@
           </form>
 
           <p class="text-[11px] text-slate-500 text-center leading-relaxed pt-1 border-t border-slate-100">
-            Học sinh và Phụ huynh sử dụng mã riêng do GVCN cấp. Nếu quên mã, vui lòng liên hệ GVCN.
+            Học sinh và phụ huynh dùng mã riêng do GVCN cấp. Bản HTML lưu dữ liệu trong trình duyệt đang mở. Các thiết bị dùng dữ liệu riêng.
           </p>
         </div>`;
       toggleLoginStt();
@@ -1507,6 +1251,7 @@
       const sttRaw = document.getElementById('login-stt')?.value;
       const stt = Number(sttRaw);
       const pass = (document.getElementById('login-pass').value || '').trim();
+      if (!session) loadStore();
 
       if (!['teacher', 'student', 'parent'].includes(role)) return renderLoginGate('Vai trò không hợp lệ.');
       if (role === 'teacher') {
@@ -1543,9 +1288,11 @@
       renderLoginGate();
     }
 
-    async function refreshOnlineView() {
-      await loadStoreFromSupabase(false);
-      showToast('Đã đồng bộ dữ liệu mới nhất từ đám mây Supabase!', 'info');
+    function refreshOnlineView() {
+      if (!readSharedStore()) return;
+      if (currentTab === 'conduct' && session?.role === 'teacher' && !portalPreview) refreshConductScores();
+      else renderApp();
+      showToast('Đã tải lại dữ liệu trong trình duyệt này.', 'info');
     }
 
     // =========================================================================
@@ -1574,7 +1321,7 @@
           { id: 'grades', icon: '📑', label: 'Điểm & Nhập Excel' },
           { id: 'logbook', icon: '📒', label: 'Sổ đầu bài (Tuần)' },
           { id: 'conduct', icon: '🏆', label: 'Thi đua 4 Tổ & SHL' },
-          { id: 'parents', icon: '🤝', label: 'Họp PH & Thông báo' },
+          { id: 'parents', icon: '🤝', label: 'Phụ huynh & Đơn nghỉ' + pendingLeaveBadge() },
           { id: 'confessions', icon: '💌', label: 'Điều em muốn nói' },
           { id: 'gallery', icon: '📸', label: 'Ảnh & Hoạt động' },
           { id: 'blog', icon: '✍️', label: `Blog ${appState.className}` },
@@ -1614,9 +1361,7 @@
     }
 
     function switchTab(tab) {
-      if (!getNavItems().some(item => item.id === tab)) return;
-      if (tab === 'confessions' || tab === 'student-confess') syncStoredConfessions();
-      if (tab === 'initiative-home' || initiativeTabs.some(([id]) => id === tab)) syncInitiatives();
+      if (!readSharedStore() || !getNavItems().some(item => item.id === tab)) return;
       currentTab = tab;
       renderApp();
     }
@@ -1772,6 +1517,7 @@
       return `
         <div class="space-y-4">
           ${renderInitiativeHome()}
+          ${renderClassMoodCheckIns()}
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="glass-card rounded-3xl p-4"><div class="text-[11px] font-bold text-slate-500">Sĩ số lớp ${escapeHtml(appState.className)}</div><div class="text-2xl font-extrabold text-sky-700 mt-1">${total} HS</div><div class="text-[11px] text-emerald-700 font-bold">${escapeHtml(appState.schoolYear)} • ${escapeHtml(appState.semester)}</div></div>
             <div class="glass-card rounded-3xl p-4"><div class="text-[11px] font-bold text-slate-500">Học lực ${escapeHtml(appState.semester)} (TT22)</div><div class="text-2xl font-extrabold text-violet-700 mt-1">${tot} Tốt • ${kha} Khá</div><div class="text-[11px] text-rose-600 font-bold">${dat} Đạt • ${chuaDat.length} Chưa đạt</div></div>
@@ -3420,29 +3166,133 @@
         </div>`;
     }
 
-    function getConductWeek(w) {
-      let rec = appState.weeks.find(x => Number(x.week) === Number(w));
-      if (!rec) { rec = { week: w, theme: '', teamScores: [null, null, null, null], summary: '' }; appState.weeks.push(rec); }
-      return rec;
+    function getConductWeek(w, cls = appState) {
+      return (cls.weeks || []).find(record => Number(record.week) === Number(w)) ||
+        { week:w, theme:'', teamScores:[null, null, null, null], summary:'' };
     }
+
+    function editConductWeek(cls, week, edit) {
+      ensureClassShape(cls);
+      const previous = getConductWeek(week, cls);
+      const record = {...previous, teamScores:[...previous.teamScores], sampleTeams:[...(previous.sampleTeams || [])]};
+      edit(record);
+      cls.weeks = [...cls.weeks.filter(item => Number(item.week) !== week), record];
+    }
+
+    function syncTeamScoring(store) {
+      try {
+        const saved = store || JSON.parse(localStorage.getItem(STORAGE_KEY));
+        for (const cls of rootStore.classes) {
+          const stored = saved?.classes?.find(item => item.id === cls.id);
+          if (!stored) continue;
+          for (const key of ['weeks', 'teamWeeklyPoints', 'teamWeeklySubmissions']) {
+            if (stored[key]) cls[key] = stored[key];
+          }
+          ensureClassShape(cls);
+        }
+      } catch {}
+    }
+
+    function refreshConductScores() {
+      const drafts = ['cd-theme', 'cd-sum'].map(id => {
+        const field = document.getElementById(id);
+        return field && field.value !== field.defaultValue ? [id, field.value] : null;
+      }).filter(Boolean);
+      syncTeamScoring();
+      renderApp();
+      for (const [id, value] of drafts) {
+        const field = document.getElementById(id);
+        if (field) field.value = value;
+      }
+    }
+
+    function updateStoredClass(edit) {
+      if (!session || portalPreview) return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const store = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(rootStore));
+        const cls = store.classes.find(item => item.id === appState.id);
+        if (!cls) throw new Error('Không tìm thấy lớp. Hãy tải lại dữ liệu.');
+        ensureClassShape(cls);
+        const result = edit(cls);
+        if (result === false) return;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        adoptSharedStore(store);
+        return result;
+      } catch (error) {
+        showToast(error.name === 'QuotaExceededError' ? 'Bộ nhớ đã đầy. Chưa lưu được dữ liệu.' :
+          (error.message || 'Chưa lưu được dữ liệu.'), 'warning');
+      }
+    }
+
     function updateConductTeamScore(index, rawValue, delta = 0) {
+      if (session?.role !== 'teacher' || portalPreview || ![0,1,2,3].includes(index)) return;
+      const input = document.getElementById('conduct-score-' + index);
+      if (!delta && input?.validity?.badInput) return showToast('Cô nhập điểm từ 0 đến 100.', 'warning');
+      const week = selectedConductWeek;
+      const raw = String(rawValue ?? '').trim();
+      if (raw && !Number.isFinite(Number(raw))) return;
+      const saved = updateStoredClass(cls => {
+        editConductWeek(cls, week, record => {
+          const oldScore = record.teamScores[index];
+          const value = delta ? Number(oldScore ?? 0) + delta : raw === '' ? null : Number(raw);
+          record.teamScores[index] = value === null ? null : Math.max(0, Math.min(100, value));
+          record.sampleTeams[index] = false;
+        });
+        return true;
+      });
+      const record = getConductWeek(week);
+      if (input) input.value = record.teamScores[index] ?? '';
+      const sample = document.getElementById('conduct-sample-' + index);
+      if (saved && sample) sample.hidden = !record.sampleTeams?.[index];
+    }
+
+    function saveConductInformation() {
       if (session?.role !== 'teacher' || portalPreview) return;
-      const week = getConductWeek(selectedConductWeek);
-      const oldScore = week.teamScores[index];
-      const wasSample = week.sampleTeams?.[index] === true;
-      const value = delta ? Number(oldScore ?? 0) + delta : rawValue.trim() === '' ? null : Number(rawValue);
-      if (value !== null && !Number.isFinite(value)) {
-        document.getElementById('conduct-score-' + index).value = oldScore ?? '';
-        return;
+      const week = selectedConductWeek;
+      const theme = document.getElementById('cd-theme').value.trim();
+      const summary = document.getElementById('cd-sum').value.trim();
+      if (updateStoredClass(cls => {
+        editConductWeek(cls, week, record => Object.assign(record, {theme, summary}));
+        return true;
+      })) {
+        renderApp();
+        showToast('Đã lưu thông tin Tuần ' + week + '.');
       }
-      week.teamScores[index] = value === null ? null : Math.max(0, Math.min(100, value));
-      if (week.sampleTeams) week.sampleTeams[index] = Boolean(delta && wasSample);
-      if (!saveStore()) {
-        week.teamScores[index] = oldScore;
-        if (week.sampleTeams) week.sampleTeams[index] = wasSample;
+    }
+
+    function useTeamProposal(week, group, kind, shownScore, shownSubmission) {
+      if (session?.role !== 'teacher' || portalPreview || !isTeamScoringWeek(week) || ![1,2,3,4].includes(group)) return;
+      if (updateStoredClass(cls => {
+        const sent = kind === 'sent' ? getTeamWeeklySubmissions(week, group, cls).at(-1) : null;
+        const average = kind === 'sent' ? sent?.average : getTeamWeeklyStats(week, group, cls).average;
+        if (average == null || Math.round(average) !== shownScore || (sent?.savedAt || '') !== shownSubmission) {
+          throw new Error('Điểm đề xuất đã thay đổi. Cô tải lại điểm rồi chọn bản mới.');
+        }
+        editConductWeek(cls, week, record => {
+          record.teamScores[group - 1] = shownScore;
+          record.sampleTeams[group - 1] = false;
+        });
+        return true;
+      })) {
+        refreshConductScores();
+        showToast(`Đã cập nhật điểm thi đua Tổ ${group} · Tuần ${week}: ${shownScore}/100.`);
       }
-      document.getElementById('conduct-score-' + index).value = week.teamScores[index] ?? '';
-      document.getElementById('conduct-sample-' + index).hidden = !week.sampleTeams?.[index];
+    }
+
+    function renderTeamProposal(week, group) {
+      const sent = getTeamWeeklySubmissions(week, group).at(-1);
+      const {members, scoredCount, average} = getTeamWeeklyStats(week, group);
+      const button = (label, kind, score, time = '') => `<button type="button" data-submission="${escapeHtml(time)}"
+        onclick="useTeamProposal(${week}, ${group}, '${kind}', ${Math.round(score)}, this.dataset.submission)"
+        class="w-full px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-extrabold">${label}</button>`;
+      return `<div class="text-xs border-t border-slate-100 pt-2 space-y-1">
+        ${sent ? `<p class="font-bold text-emerald-800">Tổ đã gửi: ${escapeHtml(sent.average)}/100</p>
+          <p class="text-slate-500">${escapeHtml(formatTeamSubmissionTime(sent.savedAt))}</p>
+          ${button('Dùng điểm tổ gửi', 'sent', sent.average, sent.savedAt)}` : '<p class="text-slate-500">Chưa có bản tổng hợp gửi.</p>'}
+        ${average !== null ? `<p class="text-sky-800">Đang nhập: ${average.toFixed(1)}/100 · ${scoredCount}/${members.length} em</p>
+          ${!sent || Math.round(average) !== Number(sent.average) ? button('Dùng điểm đang nhập', 'draft', average) : ''}` : ''}
+      </div>`;
     }
 
     function renderConductView() {
@@ -3454,10 +3304,18 @@
         <div class="space-y-4">
           <div class="glass-card rounded-3xl p-5 space-y-4">
             <div class="flex flex-wrap justify-between items-center gap-2">
-              <div><h2 class="text-base font-extrabold text-slate-900">🏆 Thi đua 4 Tổ &amp; Sinh hoạt lớp (Tuần ${selectedConductWeek})</h2><p class="text-xs text-slate-500">GVCN tự nhập chủ đề tuần, điểm 4 Tổ và biên bản Sinh hoạt lớp.</p></div>
-              <select onchange="selectedConductWeek=Number(this.value); renderApp()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-extrabold">
-                ${Array.from({length:35},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===selectedConductWeek?'selected':''}>Tuần ${n}</option>`).join('')}
+              <div><h2 class="text-base font-extrabold text-slate-900">🏆 Thi đua 4 Tổ &amp; Sinh hoạt lớp (Tuần ${selectedConductWeek})</h2><p class="text-xs text-slate-500">Xem điểm tổ trưởng nhập, dùng điểm đề xuất hoặc nhập điểm GVCN chốt cho tuần đang xem.</p></div>
+              <select aria-label="Chọn tuần thi đua" onchange="selectedConductWeek=Number(this.value); syncTeamScoring(); renderApp()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-extrabold">
+                ${Array.from({length:35}, (_, i) => i + 1).map(week => {
+                  const received = [1,2,3,4].filter(group => getTeamWeeklySubmissions(week, group).length).length;
+                  return `<option value="${week}" ${week === selectedConductWeek ? 'selected' : ''}>Tuần ${week}${received ? ' · ' + received + '/4 tổ đã gửi' : ''}</option>`;
+                }).join('')}
               </select>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <button type="button" onclick="refreshConductScores()" class="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 text-xs font-extrabold">Tải lại điểm tuần</button>
+              <button type="button" onclick="document.getElementById('team-package-input').click()" class="px-3 py-1.5 rounded-xl bg-violet-50 text-violet-800 text-xs font-extrabold">Nhập phiếu điểm tổ (.json)</button>
+              <input id="team-package-input" type="file" accept=".json,application/json" hidden onchange="importTeamPackage(this.files[0]); this.value=''">
             </div>
             <input id="cd-theme" type="text" value="${escapeHtml(wk.theme)}" placeholder="GVCN tự nhập chủ đề thi đua Tuần ${selectedConductWeek}..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold" />
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -3465,15 +3323,17 @@
                 <div class="p-4 rounded-2xl bg-white border border-slate-200 text-center space-y-2">
                   <div class="text-xs font-extrabold text-violet-800">🚩 Tổ ${i + 1}</div>
                   <div id="conduct-sample-${i}" ${wk.sampleTeams?.[i] ? '' : 'hidden'} class="text-[11px] font-bold text-amber-800">Điểm minh họa</div>
-                  <input type="number" id="conduct-score-${i}" aria-label="Điểm Tổ ${i + 1}" min="0" max="100" value="${escapeHtml(sc ?? '')}" placeholder="Chưa nhập" onchange="updateConductTeamScore(${i}, this.value)" class="w-24 mx-auto text-center text-base font-extrabold text-sky-700 px-2 py-1 rounded-xl border border-slate-200 bg-slate-50" />
+                  <label class="block text-[11px] font-bold text-slate-700" for="conduct-score-${i}">Điểm GVCN chốt</label>
+                  <input type="number" step="any" id="conduct-score-${i}" aria-label="Điểm Tổ ${i + 1}" min="0" max="100" value="${escapeHtml(sc ?? '')}" placeholder="Chưa nhập" onchange="updateConductTeamScore(${i}, this.value)" class="w-24 mx-auto text-center text-base font-extrabold text-sky-700 px-2 py-1 rounded-xl border border-slate-200 bg-slate-50" />
                   <div class="flex justify-center gap-1.5">
                     <button onclick="updateConductTeamScore(${i}, '', -1)" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-extrabold">-1</button>
                     <button onclick="updateConductTeamScore(${i}, '', 1)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-extrabold">+1</button>
                   </div>
+                  ${renderTeamProposal(selectedConductWeek, i + 1)}
                 </div>`).join('')}
             </div>
             <textarea id="cd-sum" rows="3" placeholder="GVCN tự ghi biên bản & phương hướng Sinh hoạt lớp..." class="w-full p-3 rounded-2xl border border-slate-200 bg-white text-xs">${escapeHtml(wk.summary)}</textarea>
-            <button onclick="const w=getConductWeek(selectedConductWeek); w.theme=document.getElementById('cd-theme').value.trim(); w.summary=document.getElementById('cd-sum').value.trim(); saveStore('Đã lưu Thi đua & Biên bản Tuần '+selectedConductWeek+'!'); renderApp()" class="px-5 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Lưu thông tin Tuần ${selectedConductWeek}</button>
+            <button onclick="saveConductInformation()" class="px-5 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Lưu thông tin Tuần ${selectedConductWeek}</button>
           </div>
 
           <div class="glass-card rounded-3xl p-5 space-y-3">
@@ -3581,8 +3441,7 @@
         if (!next) return;
         const updated = { ...store, classes: store.classes.map(item => item === cls ? { ...item, confessions: next } : item) };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        appState.confessions = next;
-        syncClassToSupabase(appState);
+        adoptSharedStore(updated);
       } catch {
         return showToast('Không lưu được hòm thư. Nội dung em vừa nhập vẫn còn trong ô soạn.', 'error');
       }
@@ -3683,7 +3542,9 @@
       const isTeacher = (portalPreview || session).role === 'teacher';
       const canAdd = isTeacher || (portalPreview || session).role === 'student';
       const pending = appState.activities.filter(a => a.status === 'pending');
-      const approved = appState.activities.filter(a => a.status !== 'pending' && (galleryFilter === 'all' || a.category === galleryFilter));
+      const studentViewer = (portalPreview || session).role === 'student' ? (portalPreview || session).stt : null;
+      const rejected = studentViewer !== null ? appState.activities.filter(item => item.status === 'rejected' && Number(item.authorStt) === Number(studentViewer)) : [];
+      const approved = appState.activities.filter(a => (!a.status || a.status === 'approved') && (galleryFilter === 'all' || a.category === galleryFilter));
 
       return `
         <div class="space-y-4">
@@ -3721,6 +3582,8 @@
               ⏳ Em đang có ảnh chờ GVCN duyệt đăng lên album lớp.
             </div>` : ''}
 
+          ${rejected.length ? `<section class="glass-card rounded-2xl p-3 text-xs text-rose-800"><strong>Ảnh GVCN chưa duyệt</strong>
+            ${rejected.map(item => `<p>${escapeHtml(item.title)}</p>`).join('')}</section>` : ''}
           <div class="flex flex-wrap gap-2">
             ${cats.map(c => `<button onclick="galleryFilter='${c}'; renderApp()" class="px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${galleryFilter === c ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-white/90 text-slate-700 border-slate-200 hover:bg-sky-50'}">${c === 'all' ? 'Tất cả' : c}</button>`).join('')}
           </div>
@@ -3822,8 +3685,9 @@
       if (!pendingUploadImg) return showToast('Vui lòng chọn 1 ảnh từ máy trước khi đăng.', 'warning');
       const isTeacher = session.role === 'teacher';
       const student = isTeacher ? null : getStudent(session.stt);
-      appState.activities.unshift({
-        id: 'act_' + Date.now(),
+      if (!isTeacher && (session.role !== 'student' || !student)) return;
+      const activity = {
+        id: 'act_' + initiativeId(),
         title,
         category,
         desc,
@@ -3832,32 +3696,41 @@
         author: isTeacher ? `GVCN ${appState.teacherName}` : student.name,
         authorStt: student?.stt || 0,
         status: isTeacher ? 'approved' : 'pending'
-      });
+      };
+      if (!updateStoredClass(cls => { cls.activities.unshift(activity); return true; })) return;
       pendingUploadImg = '';
-      saveStore(isTeacher ? 'Đã đăng ảnh hoạt động lên album lớp!' : 'Đã gửi ảnh thành công, chờ GVCN duyệt!');
+      showToast(isTeacher ? 'Đã đăng ảnh hoạt động lên album lớp!' : 'Đã ghi ảnh chờ GVCN duyệt!');
       closeModal();
       renderApp();
     }
 
     function moderatePhoto(id, approved) {
-      const idx = appState.activities.findIndex(a => a.id === id);
-      if (idx < 0) return;
-      if (approved) appState.activities[idx].status = 'approved';
-      else appState.activities.splice(idx, 1);
-      saveStore(approved ? 'Đã duyệt và đăng ảnh lên album lớp!' : 'Đã từ chối ảnh.');
+      if (!isInitiativeTeacher()) return;
+      if (!updateStoredClass(cls => {
+        const item = cls.activities.find(activity => activity.id === id);
+        if (item?.status !== 'pending') return false;
+        item.status = approved ? 'approved' : 'rejected';
+        if (!approved) delete item.image;
+        return true;
+      })) return;
+      showToast(approved ? 'Đã duyệt và đăng ảnh lên album lớp.' : 'Đã lưu trạng thái chưa duyệt cho học sinh.');
       renderApp();
     }
 
     function deleteActivity(id) {
-      appState.activities = appState.activities.filter(a => a.id !== id);
-      saveStore('Đã xóa ảnh hoạt động!');
+      if (!isInitiativeTeacher()) return;
+      if (!updateStoredClass(cls => {
+        cls.activities = cls.activities.filter(item => item.id !== id);
+        return true;
+      })) return;
+      showToast('Đã xóa ảnh hoạt động.');
       closeModal();
       renderApp();
     }
 
     function openLightbox(id) {
       const a = appState.activities.find(x => x.id === id);
-      if (!a) return;
+      if (!a || (a.status && a.status !== 'approved' && !isInitiativeTeacher())) return;
       document.getElementById('modal-root').innerHTML = `
         <div class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
           <div class="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl animate-fade-in">
@@ -3894,10 +3767,27 @@
             <textarea id="bl-c" rows="4" placeholder="Nội dung chia sẻ..." class="w-full p-2.5 rounded-xl border border-slate-200 text-xs"></textarea>
             <div class="flex gap-2">
               <button onclick="closeModal()" class="flex-1 py-2 rounded-xl bg-slate-100 text-xs font-bold">Hủy</button>
-              <button onclick="const t=document.getElementById('bl-t').value.trim(), c=document.getElementById('bl-c').value.trim(); if(t&&c){appState.blogPosts.unshift({id:'bp_'+Date.now(),authorName:session.role==='teacher'?'GVCN '+appState.teacherName:getStudent(session.stt).name,title:t,content:c,date:TODAY_LABEL}); saveStore('Đã đăng bài Blog!'); closeModal(); renderApp();}" class="flex-1 py-2 rounded-xl bg-violet-600 text-white text-xs font-extrabold">Đăng bài</button>
+              <button onclick="saveBlogPost()" class="flex-1 py-2 rounded-xl bg-violet-600 text-white text-xs font-extrabold">Đăng bài</button>
             </div>
           </div>
         </div>`;
+    }
+
+    function saveBlogPost() {
+      if (portalPreview || !['teacher','student'].includes(session?.role)) return;
+      const title = document.getElementById('bl-t').value.trim();
+      const content = document.getElementById('bl-c').value.trim();
+      if (!title || !content) return showToast('Hãy nhập tiêu đề và nội dung bài viết.', 'warning');
+      if (!updateStoredClass(cls => {
+        const student = cls.students.find(item => Number(item.stt) === Number(session.stt));
+        if (session.role === 'student' && !student) return false;
+        cls.blogPosts.unshift({id:initiativeId(), authorName:session.role === 'teacher' ? 'GVCN ' + cls.teacherName : student.name,
+          title, content, date:formatMeetingDate(schoolCalendarDay())});
+        return true;
+      })) return;
+      closeModal();
+      renderApp();
+      showToast('Đã đăng bài Blog.');
     }
 
     function renderAIChatView() {
@@ -3926,12 +3816,12 @@
     }
 
     // Cổng Học sinh & Phụ huynh
-    function getTeamWeeklyRecord(week, stt) {
-      return appState.teamWeeklyPoints?.[week]?.[stt] || { score: '', note: '', updatedAt: '' };
+    function getTeamWeeklyRecord(week, stt, cls = appState) {
+      return cls.teamWeeklyPoints?.[week]?.[stt] || { score: '', note: '', updatedAt: '' };
     }
 
-    function getTeamWeeklySubmissions(week, group) {
-      return appState.teamWeeklySubmissions?.[week]?.[group] || [];
+    function getTeamWeeklySubmissions(week, group, cls = appState) {
+      return cls.teamWeeklySubmissions?.[week]?.[group] || [];
     }
 
     function formatTeamSubmissionTime(value) {
@@ -3986,9 +3876,9 @@
       return Number.isInteger(week) && week >= 1 && week <= 35;
     }
 
-    function getTeamWeeklyStats(week, group) {
-      const members = appState.students.filter(s => Number(s.group) === Number(group));
-      const scores = members.map(member => getTeamWeeklyRecord(week, member.stt).score)
+    function getTeamWeeklyStats(week, group, cls = appState) {
+      const members = cls.students.filter(s => Number(s.group) === Number(group));
+      const scores = members.map(member => getTeamWeeklyRecord(week, member.stt, cls).score)
         .filter(score => score !== '' && score != null && Number.isFinite(Number(score)));
       const average = scores.length ? scores.reduce((sum, score) => sum + Number(score), 0) / scores.length : null;
       return { members, scoredCount: scores.length, average };
@@ -3998,18 +3888,19 @@
       const leader = getTeamLeaderSession();
       const student = findPortalStudent(stt);
       if (!leader || !isTeamScoringWeek(week) || !student || Number(student.group) !== Number(leader.group)) return false;
-      const previous = appState.teamWeeklyPoints;
-      const record = {
-        ...getTeamWeeklyRecord(week, student.stt),
-        ...change,
-        updatedBy: leader.name,
-        updatedAt: new Date().toLocaleString('vi-VN')
-      };
-      appState.teamWeeklyPoints = { ...previous, [week]: { ...previous[week], [student.stt]: record } };
-      if (!saveStore()) {
-        appState.teamWeeklyPoints = previous;
-        return false;
-      }
+      if (!updateStoredClass(cls => {
+        const savedLeader = cls.students.find(item => Number(item.stt) === Number(leader.stt));
+        const member = cls.students.find(item => Number(item.stt) === Number(student.stt));
+        if (!savedLeader?.isTeamLeader || !member || Number(savedLeader.group) !== Number(member.group) ||
+            Number(member.group) !== Number(leader.group)) {
+          throw new Error('Phân công tổ đã thay đổi. Em hãy tải lại bảng điểm.');
+        }
+        (cls.teamWeeklyPoints[week] ||= {})[student.stt] = {
+          ...getTeamWeeklyRecord(week, student.stt, cls), ...change, updatedBy:leader.name,
+          updatedAt:formatTeamSubmissionTime(new Date())
+        };
+        return true;
+      })) return false;
       const status = document.getElementById('team-week-save-status');
       if (status) status.textContent = `Đã lưu cho #${student.stt} · ${student.name} · Tuần ${week}.`;
       return true;
@@ -4047,54 +3938,108 @@
       if (input) input.value = getTeamWeeklyRecord(week, stt).note || '';
     }
 
-    function submitTeamWeeklyToTeacher(week) {
+    function submitTeamWeeklyToTeacher(week, download = false) {
       const leader = getTeamLeaderSession();
       if (!leader || !isTeamScoringWeek(week)) return;
       const group = Number(leader.group);
-      const { members, average } = getTeamWeeklyStats(week, group);
-      if (average === null) return showToast('Em hãy nhập điểm cho ít nhất một tổ viên trước khi lưu tổng hợp.', 'warning');
-      const score = Math.round(average);
-      const snapshot = members.map(member => {
-        const { score = '', note = '' } = getTeamWeeklyRecord(week, member.stt);
-        return { stt: Number(member.stt), name: member.name, score, note };
+      const result = updateStoredClass(cls => {
+        const savedLeader = cls.students.find(item => Number(item.stt) === Number(leader.stt));
+        if (!savedLeader?.isTeamLeader || Number(savedLeader.group) !== group) {
+          throw new Error('Phân công tổ đã thay đổi. Em hãy tải lại bảng điểm.');
+        }
+        const {members, average} = getTeamWeeklyStats(week, group, cls);
+        if (average === null) throw new Error('Em hãy nhập điểm cho ít nhất một tổ viên.');
+        const snapshot = members.map(member => {
+          const {score = '', note = ''} = getTeamWeeklyRecord(week, member.stt, cls);
+          return {stt:Number(member.stt), name:member.name, score, note};
+        });
+        const submissions = getTeamWeeklySubmissions(week, group, cls);
+        const last = submissions.at(-1);
+        if (last?.leader.stt === Number(leader.stt) && JSON.stringify(last.members) === JSON.stringify(snapshot)) {
+          return {submission:last, duplicate:true};
+        }
+        const submission = {
+          id:initiativeId(), savedAt:new Date().toISOString(), leader:{stt:Number(leader.stt), name:leader.name},
+          average:Math.round(average), members:snapshot
+        };
+        (cls.teamWeeklySubmissions[week] ||= {})[group] = [...submissions, submission];
+        return {submission, duplicate:false};
       });
-      const previousSubmissions = appState.teamWeeklySubmissions || {};
-      const submissions = getTeamWeeklySubmissions(week, group);
-      const last = submissions.at(-1);
-      const teamIndex = group - 1;
-      const savedScore = appState.weeks.find(record => Number(record.week) === week);
-      if (last?.leader.stt === Number(leader.stt) && last.average === score &&
-          JSON.stringify(last.members) === JSON.stringify(snapshot) &&
-          savedScore?.teamScores[teamIndex] === score && !savedScore.sampleTeams?.[teamIndex]) {
-        return showToast('Bảng điểm này đã được lưu. Hãy chỉnh điểm hoặc ghi chú nếu cần cập nhật.', 'info');
-      }
-      const oldWeeks = appState.weeks.slice();
-      const conduct = getConductWeek(week);
-      const record = { ...conduct, teamScores: [...conduct.teamScores] };
-      record.teamScores[teamIndex] = score;
-      if (conduct.sampleTeams) {
-        record.sampleTeams = [...conduct.sampleTeams];
-        record.sampleTeams[teamIndex] = false;
-      }
-      const submission = {
-        savedAt: new Date().toISOString(),
-        leader: { stt: Number(leader.stt), name: leader.name },
-        average: score,
-        members: snapshot
-      };
-      appState.weeks = appState.weeks.map(item => item === conduct ? record : item);
-      appState.teamWeeklySubmissions = {
-        ...previousSubmissions,
-        [week]: { ...previousSubmissions[week], [group]: [...submissions, submission] }
-      };
-      if (!saveStore()) {
-        appState.weeks = oldWeeks;
-        appState.teamWeeklySubmissions = previousSubmissions;
-        return;
-      }
+      if (!result) return;
       updateTeamWeeklyHistoryStatus(week, group);
-      showToast(`Đã lưu tổng hợp Tổ ${group}, tuần ${week} · ${score}/100.`);
-      playCelebrateSound();
+      if (download) downloadTeamPackage(week, group, result.submission);
+      showToast(download ? 'Đã tạo phiếu điểm. Em gửi tệp cho GVCN.' :
+        result.duplicate ? 'GVCN đã có bản tổng hợp này trong trình duyệt này.' :
+        `Đã lưu bảng gửi GVCN · Tổ ${group} · Tuần ${week}: ${result.submission.average}/100.`);
+    }
+
+    function downloadTeamPackage(week, group, submission) {
+      const packet = {schema:'educonnect-team-scores-v1', classId:appState.id, schoolYear:appState.schoolYear,
+        week, group, id:submission.id || submission.savedAt, savedAt:submission.savedAt, leaderStt:submission.leader.stt,
+        members:submission.members.map(({stt, score}) => ({stt, score:score === '' || score == null ? null : Number(score)}))};
+      const url = URL.createObjectURL(new Blob([JSON.stringify(packet)], {type:'application/json'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Diem_thi_dua_Tuan_${week}_To_${group}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function addTeamPackage(cls, packet) {
+      if (!packet || packet.schema !== 'educonnect-team-scores-v1' || packet.classId !== cls.id ||
+          packet.schoolYear !== cls.schoolYear || !isTeamScoringWeek(packet.week) || ![1,2,3,4].includes(packet.group) ||
+          typeof packet.id !== 'string' || !packet.id || packet.id.length > 100 ||
+          typeof packet.savedAt !== 'string' || !Number.isFinite(Date.parse(packet.savedAt)) || !Array.isArray(packet.members)) {
+        throw new Error('Phiếu không đúng lớp, năm học hoặc định dạng điểm thi đua.');
+      }
+      const {week, group, id} = packet;
+      const roster = cls.students.filter(item => Number(item.group) === group);
+      const leader = roster.find(item => item.isTeamLeader && Number(item.stt) === packet.leaderStt);
+      if (!leader || packet.members.length !== roster.length) throw new Error('Danh sách tổ hoặc tổ trưởng trên phiếu không khớp với lớp.');
+      const incoming = new Map();
+      for (const member of packet.members) {
+        if (!member || !Number.isInteger(member.stt) || incoming.has(member.stt) ||
+            (member.score !== null && (!Number.isFinite(member.score) || member.score < 0 || member.score > 100))) {
+          throw new Error('Phiếu có số thứ tự trùng hoặc điểm ngoài khoảng 0–100.');
+        }
+        incoming.set(member.stt, member.score);
+      }
+      if (roster.some(student => !incoming.has(Number(student.stt)))) throw new Error('Danh sách tổ trên phiếu không khớp với lớp.');
+      const scores = [...incoming.values()].filter(score => score !== null);
+      if (!scores.length) throw new Error('Phiếu chưa có điểm.');
+      const savedAt = new Date(packet.savedAt).toISOString();
+      const current = getTeamWeeklySubmissions(week, group, cls);
+      if (current.some(item => item.id === id || (item.savedAt === savedAt &&
+          item.leader.stt === packet.leaderStt && item.members.length === incoming.size &&
+          item.members.every(member => incoming.has(member.stt) &&
+            (member.score === '' || member.score == null ? null : Number(member.score)) === incoming.get(member.stt))))) return {duplicate:true};
+      const submission = {
+        id, savedAt, leader:{stt:Number(leader.stt), name:leader.name},
+        average:Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length),
+        members:roster.map(student => ({stt:Number(student.stt), name:student.name,
+          score:incoming.get(Number(student.stt)) ?? '', note:''}))
+      };
+      (cls.teamWeeklySubmissions[week] ||= {})[group] =
+        [...current, submission].sort((a, b) => Date.parse(a.savedAt) - Date.parse(b.savedAt));
+      return {duplicate:false};
+    }
+
+    async function importTeamPackage(file) {
+      if (!file || session?.role !== 'teacher' || portalPreview) return;
+      const actor = session;
+      const classId = appState.id;
+      try {
+        if (file.size > 100000) throw new Error('Phiếu điểm vượt kích thước cho phép.');
+        const packet = JSON.parse(await file.text());
+        if (session !== actor || portalPreview || appState.id !== classId) return;
+        const result = updateStoredClass(cls => addTeamPackage(cls, packet));
+        if (!result) return;
+        if (currentTab === 'conduct') refreshConductScores();
+        showToast(result.duplicate ? `Phiếu Tổ ${packet.group} · Tuần ${packet.week} đã có trong lịch sử.` :
+          `Đã nhận phiếu Tổ ${packet.group} · Tuần ${packet.week}. Mở đúng tuần và chọn Dùng điểm tổ gửi để chốt.`);
+      } catch (error) {
+        showToast(error instanceof SyntaxError ? 'Không đọc được tệp phiếu điểm JSON.' : error.message, 'warning');
+      }
     }
 
     function updateTeamWeeklyHistoryStatus(week, group) {
@@ -4133,14 +4078,17 @@
                 ${Array.from({ length: 35 }, (_, i) => i + 1).map(w => `<option value="${w}" ${w === teamLeaderWeek ? 'selected' : ''}>Tuần ${w}${w === appState.currentWeek ? ' (Hiện tại)' : ''}</option>`).join('')}
               </select>
               <button ${portalPreview ? 'disabled' : ''} onclick="submitTeamWeeklyToTeacher(${teamLeaderWeek})" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-extrabold shadow-sm hover:opacity-95">
-                💾 Lưu tổng hợp cho GVCN
+                💾 Lưu bảng gửi GVCN
+              </button>
+              <button type="button" ${portalPreview ? 'disabled' : ''} onclick="submitTeamWeeklyToTeacher(${teamLeaderWeek}, true)" class="px-4 py-2 rounded-xl bg-violet-700 text-white text-xs font-extrabold">
+                Tải phiếu điểm gửi GVCN
               </button>
             </div>
           </div>
 
           <div class="text-xs space-y-1">
             <p id="team-week-save-status" role="status" class="text-slate-600">
-              ${portalPreview ? 'GVCN đang xem bảng điểm ở chế độ chỉ xem.' : 'Điểm và ghi chú được lưu khi em rời ô nhập. Bấm Lưu tổng hợp để lưu một bản vào lịch sử của tổ.'}
+              ${portalPreview ? 'GVCN đang xem bảng điểm ở chế độ chỉ xem.' : 'Điểm và ghi chú được lưu khi em rời ô nhập. Bấm Lưu bảng gửi GVCN để lưu bản tổng hợp. Nếu chấm trên thiết bị khác, tải phiếu điểm và gửi tệp cho cô.'}
             </p>
             <p id="team-week-history-status" aria-live="polite" class="font-bold text-emerald-800">${escapeHtml(getTeamWeeklyHistoryStatus(teamLeaderWeek, me.group))}</p>
           </div>
@@ -4204,6 +4152,33 @@
         </div>`;
     }
 
+    function saveStudentMood(id) {
+      if (session?.role !== 'student' || portalPreview) return;
+      const mood = MOOD_OPTIONS.find(item => item.id === id);
+      if (!mood) return;
+      if (!updateStoredClass(cls => {
+        const student = cls.students.find(item => Number(item.stt) === Number(session.stt));
+        if (!student || initiativePersonKey(student) !== initiativePersonKey(findPortalStudent(session.stt))) return false;
+        student.latestMood = {...mood, date:schoolCalendarDay()};
+        return true;
+      })) return;
+      showToast('Đã lưu cảm xúc để GVCN theo dõi.');
+      renderApp();
+    }
+
+    function renderClassMoodCheckIns() {
+      const students = appState.students.filter(student => student.latestMood?.id);
+      return `<section class="glass-card rounded-3xl p-4 text-xs">
+        <details><summary class="cursor-pointer font-extrabold">Cảm xúc học sinh đã gửi (${students.length})</summary>
+          <div class="mt-2 grid gap-2 sm:grid-cols-2">
+            ${students.map(student => `<p class="rounded-xl bg-white border border-slate-200 p-2"><strong>${escapeHtml(student.name)}</strong> ·
+              ${escapeHtml(student.latestMood.emoji)} ${escapeHtml(student.latestMood.label)}
+              ${student.latestMood.date ? ' · ' + escapeHtml(formatMeetingDate(student.latestMood.date)) : ''}</p>`).join('') || '<p>Chưa có lượt ghi nhận.</p>'}
+          </div>
+        </details>
+      </section>`;
+    }
+
     function renderStudentHomeView() {
       const s = findPortalStudent((portalPreview || session).stt);
       if (!s) return '<p>Chưa có hồ sơ học sinh.</p>';
@@ -4244,7 +4219,7 @@
           <div class="glass-card rounded-3xl p-5 space-y-3">
             <h3 class="text-sm font-extrabold">🌡️ Hôm nay em cảm thấy thế nào?</h3>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              ${MOOD_OPTIONS.map(m=>`<button ${portalPreview ? 'disabled' : ''} onclick="getStudent(${s.stt}).latestMood={...MOOD_OPTIONS.find(x=>x.id==='${m.id}')}; saveStore('Đã check-in cảm xúc: ${m.emoji} ${m.label}'); renderApp()" class="p-3 rounded-2xl border-2 text-center ${s.latestMood?.id===m.id?'border-violet-600 bg-violet-50':'border-slate-200 bg-white'}"><div class="text-2xl">${m.emoji}</div><div class="text-[11px] font-bold mt-1">${m.label}</div></button>`).join('')}
+              ${MOOD_OPTIONS.map(m=>`<button ${portalPreview ? 'disabled' : ''} onclick="saveStudentMood('${m.id}')" class="p-3 rounded-2xl border-2 text-center ${s.latestMood?.id===m.id?'border-violet-600 bg-violet-50':'border-slate-200 bg-white'}"><div class="text-2xl">${m.emoji}</div><div class="text-[11px] font-bold mt-1">${m.label}</div></button>`).join('')}
             </div>
           </div>
           ${renderPublishedStudentGradesCard(s, 'Bảng điểm của em theo từng đợt')}
@@ -4325,6 +4300,7 @@
       if (session?.role !== 'teacher' || portalPreview) return '';
       const attended = appState.students.filter(student => student.meetingAttended).length;
       return `<div class="space-y-4">
+        ${renderLeaveInbox()}
         ${renderParentCommunication(true)}
         <section class="glass-card rounded-3xl p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4467,14 +4443,102 @@
           ${renderPublishedStudentGradesCard(s, 'Kết quả học tập của con theo từng đợt')}
         </div>`;
     }
+    const leaveStatusLabels = {pending:'Chờ GVCN xử lý', accepted:'GVCN đã duyệt', declined:'GVCN chưa duyệt'};
+
+    function leaveRequestKey(request) {
+      return request.id || JSON.stringify([request.stt, request.date, request.reason]);
+    }
+
+    function renderLeaveRequest(request, teacher) {
+      const student = findPortalStudent(request.stt);
+      return `<article class="init-item">
+        <h4>${teacher ? escapeHtml(student?.name || ('HS #' + request.stt)) + ' · ' : ''}${escapeHtml(formatMeetingDate(request.date))}</h4>
+        <p><span class="init-status">${escapeHtml(leaveStatusLabels[request.status] || leaveStatusLabels.pending)}</span></p>
+        ${initiativeText('Lý do', request.reason)}
+        ${initiativeText('Phản hồi của GVCN', request.reply)}
+        ${teacher && (!request.status || request.status === 'pending') ? `<form class="init-form" onsubmit="reviewLeaveRequest(event)" data-request="${escapeHtml(leaveRequestKey(request))}">
+          <label>Phản hồi cho phụ huynh<textarea name="reply" rows="2" maxlength="800"></textarea></label>
+          <div class="init-row">
+            <button type="submit" class="init-button init-primary" value="accepted">Duyệt đơn</button>
+            <button type="submit" class="init-button" value="declined">Chưa duyệt</button>
+          </div>
+        </form>` : ''}
+      </article>`;
+    }
+
+    function pendingLeaveBadge() {
+      const count = appState.leaveRequests.filter(item => !item.status || item.status === 'pending').length;
+      return count ? ' (' + count + ')' : '';
+    }
+
+    function renderLeaveInbox() {
+      const requests = appState.leaveRequests;
+      const pending = requests.filter(item => !item.status || item.status === 'pending');
+      return `<section class="initiative init-panel" id="leave-inbox"><h3>Đơn xin nghỉ phép · ${pending.length} chờ xử lý</h3>
+        ${pending.map(item => renderLeaveRequest(item, true)).join('') || '<p class="init-muted">Chưa có đơn chờ xử lý.</p>'}
+        ${requests.length > pending.length ? `<details><summary>Đơn đã xử lý (${requests.length - pending.length})</summary>
+          <div class="init-form">${requests.filter(item => item.status && item.status !== 'pending').map(item => renderLeaveRequest(item, true)).join('')}</div>
+        </details>` : ''}
+      </section>`;
+    }
+
     function renderParentLeaveView() {
-      return `
-        <div class="glass-card rounded-3xl p-5 space-y-3">
-          <h2 class="text-base font-extrabold">📝 Gửi Đơn xin nghỉ phép &amp; Nhắn GVCN ${escapeHtml(appState.teacherName)}</h2>
-          <input ${portalPreview ? 'disabled' : ''} id="pl-d" type="date" value="${TODAY_ISO}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
-          <textarea ${portalPreview ? 'disabled' : ''} id="pl-r" rows="3" placeholder="Nhập lý do xin nghỉ phép cho con..." class="w-full p-3 rounded-xl border border-slate-200 text-xs"></textarea>
-          <button ${portalPreview ? 'disabled' : ''} onclick="const r=document.getElementById('pl-r').value.trim(); if(r){appState.leaveRequests.unshift({stt:session.stt,date:document.getElementById('pl-d').value,reason:r,status:'pending'}); saveStore('Đã gửi đơn xin phép tới GVCN '+appState.teacherName+'!'); document.getElementById('pl-r').value='';}" class="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Gửi đơn tới GVCN</button>
-        </div>`;
+      const viewer = portalPreview || session;
+      if (viewer?.role !== 'parent') return '';
+      const student = findPortalStudent(viewer.stt);
+      if (!student) return '';
+      const who = initiativePersonKey(student);
+      const requests = appState.leaveRequests.filter(request => request.person ? request.person === who : Number(request.stt) === Number(viewer.stt));
+      return `<div class="initiative"><section class="init-panel">
+        <div class="init-row init-between"><h2>Xin nghỉ phép</h2>${initiativeButton('Nhắn riêng với GVCN', 'open-family-thread', who)}</div>
+        <form class="init-form" onsubmit="sendLeaveRequest(event)">
+          <fieldset class="init-form" ${portalPreview ? 'disabled' : ''}>
+            ${initiativeField('date', 'Ngày xin nghỉ', schoolCalendarDay(), 'date')}
+            ${initiativeField('reason', 'Lý do xin nghỉ', '', 'textarea', true, 1000)}
+            <div>${initiativeSubmit('Gửi đơn tới GVCN')}</div>
+          </fieldset>
+        </form>
+      </section>
+      <section class="init-panel"><h3>Đơn đã gửi và phản hồi</h3>
+        ${requests.map(item => renderLeaveRequest(item, false)).join('') || '<p class="init-muted">Gia đình chưa gửi đơn xin nghỉ.</p>'}
+      </section></div>`;
+    }
+
+    function sendLeaveRequest(event) {
+      event.preventDefault();
+      if (session?.role !== 'parent' || portalPreview) return;
+      const {date, reason} = formInitiativeValues(event.currentTarget);
+      const student = findPortalStudent(session.stt);
+      if (!student || !parseSchoolCalendarDay(date) || !reason || reason.length > 1000) return;
+      if (updateStoredClass(cls => {
+        const person = initiativePersonKey(student);
+        const saved = cls.students.find(item => Number(item.stt) === Number(student.stt));
+        if (!saved || initiativePersonKey(saved) !== person) return false;
+        cls.leaveRequests.unshift({id:initiativeId(), person, stt:student.stt, date, reason, status:'pending'});
+        return true;
+      })) {
+        renderApp();
+        showToast('Đã ghi đơn cho GVCN.');
+      }
+    }
+
+    function reviewLeaveRequest(event) {
+      event.preventDefault();
+      if (!isInitiativeTeacher()) return;
+      const status = event.submitter?.value;
+      if (!['accepted','declined'].includes(status)) return;
+      const form = event.currentTarget;
+      const {reply} = formInitiativeValues(form);
+      if (reply.length > 800) return;
+      if (updateStoredClass(cls => {
+        const request = cls.leaveRequests.find(item => leaveRequestKey(item) === form.dataset.request);
+        if (!request || (request.status && request.status !== 'pending')) throw new Error('Đơn này đã được xử lý. Cô hãy tải lại.');
+        Object.assign(request, {status, reply, reviewedAt:schoolCalendarDay()});
+        return true;
+      })) {
+        renderApp();
+        showToast('Đã lưu phản hồi cho phụ huynh.');
+      }
     }
 
     // =========================================================================
@@ -4906,7 +4970,6 @@
       if (rootStore.classes.length <= 1) return showToast('Cần giữ lại ít nhất 1 lớp trong hệ thống.', 'warning');
       if (id === appState.id) return showToast('Không thể xóa lớp đang mở. Hãy chuyển sang lớp khác trước.', 'warning');
       rootStore.classes = rootStore.classes.filter(c => c.id !== id);
-      if (sbClient) sbClient.from('classes').delete().eq('id', id).then(() => {});
       saveStore('Đã xóa lớp khỏi danh sách lưu trữ.');
       openClassYearModal();
     }
@@ -4978,15 +5041,25 @@
       reader.readAsText(file, 'utf-8');
     }
 
+    function refreshReceivedEdits() {
+      if (!session) return;
+      const modal = document.getElementById('modal-root');
+      const main = document.getElementById('main-view');
+      const editing = main.contains?.(document.activeElement) &&
+        document.activeElement?.matches?.('input, textarea, select, [contenteditable]');
+      const unsavedText = [...(main.querySelectorAll?.('textarea, input:not([type=hidden]):not([type=file]):not([type=checkbox])') || [])]
+        .some(field => field.value !== field.defaultValue);
+      if (modal.innerHTML || editing || unsavedText) return;
+      if (readSharedStore()) renderApp();
+    }
+
     window.addEventListener('storage', event => {
-      if (event.key === STORAGE_KEY && event.newValue) {
-        syncStoredConfessions();
-        syncInitiatives();
-      }
+      if (event.key === STORAGE_KEY && event.newValue) refreshReceivedEdits();
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden || !session) return;
+      refreshReceivedEdits();
       const week = getClassWeekForDate(appState);
       const label = document.getElementById('banner-week-label');
       if (!label || week === appState.currentWeek) return;
@@ -5084,8 +5157,7 @@
         }
         edit(data, storedClass, initiativePersonKey(actorStudent));
         localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-        appState.initiative = data;
-        syncClassToSupabase(appState);
+        adoptSharedStore(store);
         return true;
       };
       try {
@@ -5874,12 +5946,10 @@
       })[tab]?.();
     }
 
-    // Khởi chạy ở chế độ Online (hiện màn hình Đăng nhập trước & đồng bộ Supabase)
+    // Khởi chạy ở chế độ Online (hiện màn hình Đăng nhập trước)
     loadStore();
     applyTheme();
     renderLoginGate();
-    loadStoreFromSupabase(false);
-    startSupabaseRealtime();
   </script>
 </body>
 </html>
